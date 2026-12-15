@@ -19,6 +19,17 @@ def get_or_create_collection(
     return col
 
 
+_UNIT_CUBE_VERTS = (
+    (-0.5, -0.5, -0.5), (0.5, -0.5, -0.5), (0.5, 0.5, -0.5), (-0.5, 0.5, -0.5),
+    (-0.5, -0.5, 0.5), (0.5, -0.5, 0.5), (0.5, 0.5, 0.5), (-0.5, 0.5, 0.5),
+)
+_UNIT_CUBE_FACES = (
+    (0, 3, 2, 1), (4, 5, 6, 7),
+    (0, 1, 5, 4), (2, 3, 7, 6),
+    (1, 2, 6, 5), (3, 0, 4, 7),
+)
+
+
 def _add_bm_box(
     bm: bmesh.types.BMesh,
     center: tuple[float, float, float],
@@ -29,16 +40,31 @@ def _add_bm_box(
     sx, sy, sz = size
     if sx <= 1e-5 or sy <= 1e-5 or sz <= 1e-5:
         return
-    m = Matrix.Translation(center)
-    if rot_euler is not None:
-        m = m @ Matrix.Rotation(rot_euler[2], 4, "Z") @ Matrix.Rotation(rot_euler[1], 4, "Y") @ Matrix.Rotation(rot_euler[0], 4, "X")
-    m = m @ Matrix.Diagonal((sx, sy, sz, 1.0))
-    ret = bmesh.ops.create_cube(bm, size=1.0, matrix=m)
-    verts = ret["verts"]
-    vset = set(verts)
-    for f in {f for v in verts for f in v.link_faces}:
-        if all(v in vset for v in f.verts):
-            f.material_index = mat_idx
+    cx, cy, cz = center
+    if rot_euler is None:
+        hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
+        vs = (
+            bm.verts.new((cx - hx, cy - hy, cz - hz)),
+            bm.verts.new((cx + hx, cy - hy, cz - hz)),
+            bm.verts.new((cx + hx, cy + hy, cz - hz)),
+            bm.verts.new((cx - hx, cy + hy, cz - hz)),
+            bm.verts.new((cx - hx, cy - hy, cz + hz)),
+            bm.verts.new((cx + hx, cy - hy, cz + hz)),
+            bm.verts.new((cx + hx, cy + hy, cz + hz)),
+            bm.verts.new((cx - hx, cy + hy, cz + hz)),
+        )
+    else:
+        m = (
+            Matrix.Translation(center)
+            @ Matrix.Rotation(rot_euler[2], 4, "Z")
+            @ Matrix.Rotation(rot_euler[1], 4, "Y")
+            @ Matrix.Rotation(rot_euler[0], 4, "X")
+            @ Matrix.Diagonal((sx, sy, sz, 1.0))
+        )
+        vs = tuple(bm.verts.new(m @ Vector(p)) for p in _UNIT_CUBE_VERTS)
+    for fi in _UNIT_CUBE_FACES:
+        f = bm.faces.new((vs[fi[0]], vs[fi[1]], vs[fi[2]], vs[fi[3]]))
+        f.material_index = mat_idx
 
 
 def _add_bm_cyl(
