@@ -313,146 +313,107 @@ def _build_south_canteen(mats: dict, props: dict, col: bpy.types.Collection) -> 
 
 
 def _build_north_canteen_rishang(mats: dict, col: bpy.types.Collection) -> bpy.types.Object:
-    """Build NE2 North Canteen ('日上餐饮', drone #06/#11/#18):
-    2F black-roofed red-brick perimeter wings wrapping a 1F-high flat weathered grey concrete
-    roofed dining hall (NOT open to ground), covered west entrance portico, SW corner '日上餐饮'
-    gold plaque, and 9 industrial silver/blue/orange HVAC & kitchen exhaust units along south edge."""
+    """Build NE2 North Canteen ('日上餐饮') matching exact aerial close-up:
+    - Full-footprint 2F central dining hall (h=7.2 m) with weathered flat concrete roof,
+      OPEN on North & South ends (bounded only by low red-brick parapets, NOT 4-sided enclosed!).
+    - Two parallel 3F raised red-brick wings on East & West flanks (h=10.8 m) with black tar roofs,
+      inner 3F windows + white AC units overlooking the central roof, and west entrance balcony portico.
+    - Industrial kitchen exhaust & oil-fume precipitator units mounted ON TOP of the south end of
+      the central hall roof between the two raised wings."""
     ne = config.ZONES["ne_halls"]
     x1, y1, x2, y2 = config.bbox_px_to_m(*ne["ne2_north_canteen_px"])
     w, d = x2 - x1, y2 - y1
     cx, cy = 0.5 * (x1 + x2), 0.5 * (y1 + y2)
-    h2 = 9.0
-    h1 = 4.6
-    ring_w = 12.0
+    fh = 3.6
+    h_hall = 2.0 * fh   # 7.2 m (central 2F dining hall roof)
+    h_wing = 3.0 * fh   # 10.8 m (East & West 3F raised parallel wings)
+    wing_w = 11.2
+    in_x0 = x1 + wing_w
+    in_x1 = x2 - wing_w
+    in_w = in_x1 - in_x0
 
     bm = bmesh.new()
     # Base plinth
     ac._add_bm_box(bm, (cx, cy, 0.35), (w + 0.2, d + 0.2, 0.70), 1)
-    # 1F-high solid enclosed central dining hall with detailed weathered concrete roof (skylights, vents, curbs)
-    in_w = w - 2 * ring_w
-    in_d = d - 2 * ring_w
-    ac._add_bm_box(bm, (cx, cy, h1 * 0.5), (in_w + 1.0, in_d + 1.0, h1), 6)
-    ac._add_bm_box(bm, (cx, cy, h1 + 0.10), (in_w + 0.6, in_d + 0.6, 0.20), 6)
-    # 3 raised skylight monitor strips + galvanized roof exhaust fans + drainage curb on 1F concrete roof
-    for dy_sk in (-in_d * 0.28, 0.0, in_d * 0.28):
-        sk_len = in_w * 0.72
-        ac._add_bm_box(bm, (cx, cy + dy_sk, h1 + 0.42), (sk_len, 2.6, 0.48), 11)   # concrete skylight curb
-        ac._add_bm_box(bm, (cx, cy + dy_sk, h1 + 0.82), (sk_len + 0.15, 2.8, 0.36), 3)  # glazed skylight monitor
-        ac._add_bm_box(bm, (cx, cy + dy_sk, h1 + 1.04), (sk_len + 0.20, 0.18, 0.12), 2)  # aluminum ridge bar
-        for k_m in range(7):
-            mx = cx - sk_len * 0.48 + sk_len * 0.96 * (k_m / 6.0)
-            ac._add_bm_box(bm, (mx, cy + dy_sk, h1 + 0.84), (0.10, 2.86, 0.38), 2)
-    # 4 galvanized roof exhaust turbines + maintenance walkway slab on 1F central roof
-    for ex_x in (cx - in_w * 0.32, cx + in_w * 0.32):
-        for ex_y in (cy - in_d * 0.40, cy + in_d * 0.40):
-            ac._add_bm_box(bm, (ex_x, ex_y, h1 + 0.38), (1.1, 1.1, 0.42), 11)
-            ac._add_bm_cyl(bm, (ex_x, ex_y, h1 + 0.78), 0.45, 0.45, 0.42, segments=12, mat_idx=7)
-            ac._add_bm_cyl(bm, (ex_x, ex_y, h1 + 1.05), 0.62, 0.56, 0.14, segments=12, mat_idx=7)
-    ac._add_bm_box(bm, (cx, cy - in_d * 0.44, h1 + 0.22), (in_w * 0.85, 1.2, 0.06), 11)
 
-    # 2F perimeter red-brick wings wrapping the central hall
-    ac._add_bm_box(bm, (cx, y1 + ring_w * 0.5, 0.70 + (h2 - 0.70) * 0.5), (w, ring_w, h2 - 0.70), 0)
-    ac._add_bm_box(bm, (cx, y2 - ring_w * 0.5, 0.70 + (h2 - 0.70) * 0.5), (w, ring_w, h2 - 0.70), 0)
-    ac._add_bm_box(bm, (x1 + ring_w * 0.5, cy, 0.70 + (h2 - 0.70) * 0.5), (ring_w, d - 2 * ring_w, h2 - 0.70), 0)
-    ac._add_bm_box(bm, (x2 - ring_w * 0.5, cy, 0.70 + (h2 - 0.70) * 0.5), (ring_w, d - 2 * ring_w, h2 - 0.70), 0)
+    # 1. Central 2F Dining Hall (full N-S length y1..y2, open at North & South ends above h_hall!)
+    ac._add_bm_box(bm, (cx, cy, 0.70 + (h_hall - 0.70) * 0.5), (in_w + 0.4, d, h_hall - 0.70), 0)
+    # Weathered flat concrete central roof slab
+    ac._add_bm_box(bm, (cx, cy, h_hall + 0.10), (in_w + 0.2, d - 0.4, 0.20), 6)
+    # Low 1.0 m red-brick parapet walls + stone coping ONLY along the open North & South edges
+    for py_end in (y1 + 0.22, y2 - 0.22):
+        ac._add_bm_box(bm, (cx, py_end, h_hall + 0.52), (in_w + 0.4, 0.42, 0.96), 0)
+        ac._add_bm_box(bm, (cx, py_end, h_hall + 1.04), (in_w + 0.5, 0.52, 0.12), 11)
 
-    # Inner courtyard 2F windows overlooking 1F central roof (eliminates blank red inner walls!)
-    for i in range(5):
-        wx_in = (x1 + ring_w) + 2.5 + (in_w - 5.0) * (i + 0.5) / 5.0
-        ac._add_framed_window(bm, (wx_in, y1 + ring_w + 0.03, 6.85), 3.4, 2.0, "NORTH", 2, 3, 4, cols=3, rows=2)
-        ac._add_framed_window(bm, (wx_in, y2 - ring_w - 0.03, 6.85), 3.4, 2.0, "SOUTH", 2, 3, 4, cols=3, rows=2)
-        wy_in = (y1 + ring_w) + 2.5 + (in_d - 5.0) * (i + 0.5) / 5.0
-        ac._add_framed_window(bm, (x1 + ring_w + 0.03, wy_in, 6.85), 3.4, 2.0, "EAST", 2, 3, 4, cols=3, rows=2)
-        ac._add_framed_window(bm, (x2 - ring_w - 0.03, wy_in, 6.85), 3.4, 2.0, "WEST", 2, 3, 4, cols=3, rows=2)
+    # 2. East & West Parallel 3F Raised Wings (rising 1 story above central hall roof)
+    for wx_c in (x1 + wing_w * 0.5, x2 - wing_w * 0.5):
+        ac._add_bm_box(bm, (wx_c, cy, 0.70 + (h_wing - 0.70) * 0.5), (wing_w, d, h_wing - 0.70), 0)
+        # Black waterproof tar flat roof + parapet + stone coping cap
+        ac._add_bm_box(bm, (wx_c, cy, h_wing + 0.12), (wing_w - 0.45, d - 0.45, 0.24), 5)
+        for py_p in (y1 + 0.20, y2 - 0.20):
+            ac._add_bm_box(bm, (wx_c, py_p, h_wing + 0.52), (wing_w, 0.40, 0.96), 0)
+            ac._add_bm_box(bm, (wx_c, py_p, h_wing + 1.04), (wing_w + 0.10, 0.50, 0.12), 11)
+        for px_p in (wx_c - wing_w * 0.5 + 0.20, wx_c + wing_w * 0.5 - 0.20):
+            ac._add_bm_box(bm, (px_p, cy, h_wing + 0.52), (0.40, d, 0.96), 0)
+            ac._add_bm_box(bm, (px_p, cy, h_wing + 1.04), (0.50, d + 0.10, 0.12), 11)
 
-    # Dark tar flat roofs + outer & inner brick parapets WITH crisp stone coping caps + rooftop HVAC skids & hatches
-    ac._add_bm_box(bm, (cx, y1 + ring_w * 0.5, h2 + 0.12), (w - 0.5, ring_w - 0.5, 0.24), 5)
-    ac._add_bm_box(bm, (cx, y2 - ring_w * 0.5, h2 + 0.12), (w - 0.5, ring_w - 0.5, 0.24), 5)
-    ac._add_bm_box(bm, (x1 + ring_w * 0.5, cy, h2 + 0.12), (ring_w - 0.5, d - 2 * ring_w + 0.5, 0.24), 5)
-    ac._add_bm_box(bm, (x2 - ring_w * 0.5, cy, h2 + 0.12), (ring_w - 0.5, d - 2 * ring_w + 0.5, 0.24), 5)
-    # Outer parapets + concrete coping caps
-    for py_p in (y1 + 0.22, y2 - 0.22):
-        ac._add_bm_box(bm, (cx, py_p, h2 + 0.58), (w, 0.44, 1.10), 0)
-        ac._add_bm_box(bm, (cx, py_p, h2 + 1.18), (w + 0.12, 0.56, 0.12), 11)
-    for px_p in (x1 + 0.22, x2 - 0.22):
-        ac._add_bm_box(bm, (px_p, cy, h2 + 0.58), (0.44, d, 1.10), 0)
-        ac._add_bm_box(bm, (px_p, cy, h2 + 1.18), (0.56, d + 0.12, 0.12), 11)
-    # Inner courtyard parapets + concrete coping caps
-    for py_i in (y1 + ring_w - 0.20, y2 - ring_w + 0.20):
-        ac._add_bm_box(bm, (cx, py_i, h2 + 0.50), (in_w + 0.8, 0.40, 0.92), 0)
-        ac._add_bm_box(bm, (cx, py_i, h2 + 1.00), (in_w + 0.9, 0.50, 0.12), 11)
-    for px_i in (x1 + ring_w - 0.20, x2 - ring_w + 0.20):
-        ac._add_bm_box(bm, (px_i, cy, h2 + 0.50), (0.40, in_d + 0.8, 0.92), 0)
-        ac._add_bm_box(bm, (px_i, cy, h2 + 1.00), (0.50, in_d + 0.9, 0.12), 11)
-    # 2F perimeter rooftop details: stairwell access penthouses, galvanized vents & outdoor AC condenser skids
-    ac._add_bm_box(bm, (x1 + ring_w * 0.5, y2 - ring_w * 0.5, h2 + 1.45), (5.2, 4.4, 2.6), 0)
-    ac._add_bm_box(bm, (x1 + ring_w * 0.5, y2 - ring_w * 0.5, h2 + 2.82), (5.5, 4.7, 0.16), 11)
-    ac._add_bm_box(bm, (x2 - ring_w * 0.5, y2 - ring_w * 0.5, h2 + 1.45), (5.2, 4.4, 2.6), 0)
-    ac._add_bm_box(bm, (x2 - ring_w * 0.5, y2 - ring_w * 0.5, h2 + 2.82), (5.5, 4.7, 0.16), 11)
-    for vx in (cx - 12.0, cx, cx + 12.0):
-        ac._add_bm_box(bm, (vx, y2 - ring_w * 0.5, h2 + 0.55), (1.4, 1.4, 0.65), 7)
-        ac._add_bm_box(bm, (vx, y2 - ring_w * 0.5, h2 + 0.95), (1.7, 1.7, 0.14), 10)
-    for vy in (cy - 10.0, cy + 10.0):
-        ac._add_bm_box(bm, (x1 + ring_w * 0.5, vy, h2 + 0.62), (2.2, 1.2, 0.88), 7)
-        ac._add_bm_box(bm, (x2 - ring_w * 0.5, vy, h2 + 0.62), (2.2, 1.2, 0.88), 7)
+    # Inner 3F walls of East & West wings overlooking central roof: windows + white AC outdoor units
+    for j in range(9):
+        wy = y1 + 3.2 + (d - 6.4) * (j + 0.5) / 9.0
+        ac._add_framed_window(bm, (in_x0 + 0.03, wy, h_hall + fh * 0.52), 3.2, 1.85, "EAST", 2, 3, 4, cols=3, rows=2)
+        ac._add_framed_window(bm, (in_x1 - 0.03, wy, h_hall + fh * 0.52), 3.2, 1.85, "WEST", 2, 3, 4, cols=3, rows=2)
+        if j % 2 == 0:
+            ac._add_bm_box(bm, (in_x0 + 0.32, wy + 1.8, h_hall + 0.55), (0.38, 0.85, 0.62), 9)
+            ac._add_bm_box(bm, (in_x1 - 0.32, wy + 1.8, h_hall + 0.55), (0.38, 0.85, 0.62), 9)
 
-    # Covered west entrance portico
-    ac._add_bm_box(bm, (x1 - 2.0, cy, 0.20), (4.0, 15.0, 0.40), 11)
-    ac._add_bm_box(bm, (x1 - 1.8, cy, 4.45), (3.8, 14.5, 0.45), 11)
-    for dy in (-6.0, -2.0, 2.0, 6.0):
-        ac._add_bm_box(bm, (x1 - 3.2, cy + dy, 2.3), (0.55, 0.55, 4.2), 0)
+    # 3. Covered West Entrance Portico with flat dark-roofed balcony (matching aerial close-up!)
+    ac._add_bm_box(bm, (x1 - 2.0, cy - 4.0, 0.20), (4.0, 12.0, 0.40), 11)
+    ac._add_bm_box(bm, (x1 - 2.0, cy - 4.0, fh + 0.25), (4.0, 12.0, 0.45), 0)
+    ac._add_bm_box(bm, (x1 - 2.0, cy - 4.0, fh + 0.52), (3.5, 11.4, 0.10), 5)  # dark balcony roof basin
+    ac._add_bm_box(bm, (x1 - 3.85, cy - 4.0, fh + 0.95), (0.30, 12.0, 0.95), 0)  # portico parapet
+    for dy in (-5.2, -1.8, 1.8, 5.2):
+        ac._add_bm_box(bm, (x1 - 3.5, cy - 4.0 + dy, fh * 0.5), (0.48, 0.48, fh), 0)
 
-    # Dark signboard backing on SW corner for "日上餐饮" (drone #18)
-    ac._add_bm_box(bm, (x1 - 0.14, y1 + 5.8, h2 - 1.3), (0.18, 9.2, 2.2), 1)
+    # Dark signboard backing on SW corner for "日上餐饮"
+    ac._add_bm_box(bm, (x1 - 0.14, y1 + 5.8, h_wing - 1.35), (0.18, 9.2, 2.2), 1)
 
-    # Realistic commercial kitchen exhaust & HVAC alley along South facade (galvanized ducts, blowers, frames, zero window clipping!)
-    # Concrete equipment pad strip running along the south alley wall
-    ac._add_bm_box(bm, (cx, y1 - 1.85, 0.14), (w - 4.0, 3.4, 0.28), 11)
-    # Horizontal galvanized collector manifold duct running along 1F wall
-    ac._add_bm_box(bm, (cx, y1 - 0.65, 3.45), (w - 7.0, 0.62, 0.68), 7)
-    # 5 realistic kitchen exhaust units (electrostatic precipitator cabinet + centrifugal blower + clamped vertical riser + 45° rain hood)
-    duct_xs = [x1 + 5.5 + (w - 11.0) * (i / 4.0) for i in range(5)]
-    for idx_d, hx in enumerate(duct_xs):
-        # Elevated dark-steel angle-iron equipment skid frame
-        ac._add_bm_box(bm, (hx, y1 - 2.05, 0.42), (3.4, 1.9, 0.28), 10)
-        for lx in (-1.55, 1.55):
-            for ly in (-0.82, 0.82):
-                ac._add_bm_box(bm, (hx + lx, y1 - 2.05 + ly, 0.35), (0.12, 0.12, 0.44), 10)
-        # Main electrostatic oil-fume precipitator cabinet (muted galvanized or industrial blue-grey with dark louver panel)
-        cab_mat = 8 if idx_d % 2 == 1 else 7
-        ac._add_bm_box(bm, (hx - 0.45, y1 - 2.05, 1.48), (2.15, 1.55, 1.82), cab_mat)
-        ac._add_bm_box(bm, (hx - 0.45, y1 - 2.84, 1.48), (1.75, 0.06, 1.35), 10)  # louvered service grille
-        # Cylindrical galvanized centrifugal exhaust blower coupled beside cabinet
-        ac._add_bm_cyl(bm, (hx + 1.15, y1 - 1.95, 1.32), 0.58, 0.58, 0.92, segments=14, mat_idx=7, rot_euler=(0, math.pi * 0.5, 0))
-        ac._add_bm_box(bm, (hx + 1.15, y1 - 1.35, 1.85), (0.72, 1.15, 0.65), 7)  # transition duct into riser
-        # Wall-mounted galvanized rectangular vertical exhaust riser duct with flanged collar clamps (strictly clear of windows & coping!)
-        ac._add_bm_box(bm, (hx + 1.15, y1 - 0.72, 1.8 + (h2 + 0.1) * 0.5), (0.78, 0.68, h2 + 0.1), 7)
-        for cz in (2.6, 4.8, 7.0, 9.0):
-            ac._add_bm_box(bm, (hx + 1.15, y1 - 0.70, cz), (0.94, 0.82, 0.10), 10)  # steel wall-anchor flange clamp
-        # 45-degree rain-hood discharge elbow above roof parapet
-        ac._add_bm_box(bm, (hx + 1.15, y1 - 0.96, h2 + 2.05), (0.86, 1.15, 0.72), 7, rot_euler=(math.radians(-22), 0, 0))
-        ac._add_bm_box(bm, (hx + 1.15, y1 - 1.46, h2 + 1.90), (0.92, 0.10, 0.62), 10)  # discharge louver screen
+    # 4. Industrial Kitchen Exhaust & Oil-Fume Precipitator Banks ON TOP OF SOUTH END OF CENTRAL HALL ROOF
+    z_rf = h_hall + 0.20
+    # Horizontal roof-mounted galvanized supply/exhaust duct pipe & steel divider frames
+    ac._add_bm_box(bm, (cx, y1 + 8.6, z_rf + 0.45), (in_w - 1.4, 0.45, 0.45), 10)
+    ac._add_bm_box(bm, (cx, y1 + 4.8, z_rf + 0.10), (in_w - 2.0, 6.8, 0.20), 11)  # concrete equipment pad
+    # Two clusters of realistic commercial exhaust cabinets, blowers & ducts seated on the south roof pad
+    roof_unit_xs = [in_x0 + 4.5, in_x0 + 8.5, in_x0 + 12.5, in_x1 - 10.0, in_x1 - 5.5]
+    for idx_u, ux in enumerate(roof_unit_xs):
+        cab_mat = 8 if idx_u % 2 == 1 else 7
+        # Steel equipment skid
+        ac._add_bm_box(bm, (ux, y1 + 4.6, z_rf + 0.35), (2.6, 4.4, 0.30), 10)
+        # Main galvanized / muted blue-grey electrostatic precipitator box
+        ac._add_bm_box(bm, (ux, y1 + 4.2, z_rf + 1.25), (2.2, 2.8, 1.55), cab_mat)
+        # Coupled cylindrical centrifugal exhaust fan + discharge duct
+        ac._add_bm_cyl(bm, (ux, y1 + 6.2, z_rf + 1.15), 0.62, 0.62, 1.15, segments=12, mat_idx=7, rot_euler=(0, math.pi * 0.5, 0))
+        ac._add_bm_box(bm, (ux, y1 + 2.4, z_rf + 1.05), (1.15, 1.4, 1.25), 7)
+        # Stainless exhaust pipe stub rising cleanly from precipitator
+        ac._add_bm_box(bm, (ux, y1 + 1.4, z_rf + 1.55), (0.85, 0.85, 1.45), 7)
 
-    # 2 realistic VRF outdoor chiller/AC units tucked between exhaust bays
-    for vx in (0.5 * (duct_xs[0] + duct_xs[1]), 0.5 * (duct_xs[2] + duct_xs[3])):
-        ac._add_bm_box(bm, (vx, y1 - 2.15, 1.15), (2.4, 1.1, 1.75), 9)
-        ac._add_bm_box(bm, (vx, y1 - 2.72, 1.15), (2.0, 0.06, 1.30), 10)
-        ac._add_bm_cyl(bm, (vx - 0.55, y1 - 2.15, 2.08), 0.36, 0.36, 0.12, segments=12, mat_idx=10)
-        ac._add_bm_cyl(bm, (vx + 0.55, y1 - 2.15, 2.08), 0.36, 0.36, 0.12, segments=12, mat_idx=10)
-
-    # Fenestration on all 4 exterior facades (skip South window bays where vertical kitchen exhaust risers mount!)
-    for fl in range(2):
-        zm = (fl + 0.54) * 4.5
+    # 5. Exterior Facade Fenestration
+    # West & East outer facades: 3 full stories
+    for fl in range(3):
+        zm = (fl + 0.54) * fh
+        for j in range(9):
+            wy = y1 + 3.0 + (d - 6.0) * (j + 0.5) / 9.0
+            if not (fl == 2 and wy < y1 + 11.2):  # keep SW corner plaque clear
+                ac._add_framed_window(bm, (x1 - 0.03, wy, zm), 3.4, 1.95, "WEST", 2, 3, 4, cols=3, rows=2)
+            ac._add_framed_window(bm, (x2 + 0.03, wy, zm), 3.4, 1.95, "EAST", 2, 3, 4, cols=3, rows=2)
+    # South & North facades: 2 stories across full width + 3rd story ONLY on East & West raised wings
+    for fl in range(3):
+        zm = (fl + 0.54) * fh
         for i in range(8):
             wx = x1 + 3.0 + (w - 6.0) * (i + 0.5) / 8.0
-            near_duct = any(abs(wx - (hx + 1.15)) < 2.6 for hx in duct_xs)
-            if not near_duct:
-                ac._add_framed_window(bm, (wx, y1 - 0.03, zm), 3.4, 2.0, "SOUTH", 2, 3, 4, cols=3, rows=2)
-            ac._add_framed_window(bm, (wx, y2 + 0.03, zm), 3.6, 2.2, "NORTH", 2, 3, 4, cols=3, rows=2)
-            wy = y1 + 3.0 + (d - 6.0) * (i + 0.5) / 8.0
-            if not (fl == 1 and wy < y1 + 11.0):
-                ac._add_framed_window(bm, (x1 - 0.03, wy, zm), 3.6, 2.2, "WEST", 2, 3, 4, cols=3, rows=2)
-            ac._add_framed_window(bm, (x2 + 0.03, wy, zm), 3.6, 2.2, "EAST", 2, 3, 4, cols=3, rows=2)
+            if fl == 2 and (in_x0 - 0.5 < wx < in_x1 + 0.5):
+                continue
+            ac._add_framed_window(bm, (wx, y1 - 0.03, zm), 3.4, 1.95, "SOUTH", 2, 3, 4, cols=3, rows=2)
+            ac._add_framed_window(bm, (wx, y2 + 0.03, zm), 3.4, 1.95, "NORTH", 2, 3, 4, cols=3, rows=2)
 
     obj = ac.finalize_bmesh(
         "NE2_NorthCanteen",
@@ -468,14 +429,14 @@ def _build_north_canteen_rishang(mats: dict, col: bpy.types.Collection) -> bpy.t
         col,
     )
 
-    # Gold corner plaque "日上餐饮" on SW corner facing Central Avenue (drone #18)
+    # Gold corner plaque "日上餐饮" on SW corner facing Central Avenue
     ac.create_3d_text(
         "NE2_NorthCanteen_Sign",
         config.SIGNAGE_TEXT["north_canteen"],
         "plaque",
         size=1.45,
         extrude=0.07,
-        location=(x1 - 0.28, y1 + 5.8, h2 - 1.3),
+        location=(x1 - 0.28, y1 + 5.8, h_wing - 1.35),
         rotation_deg=(90.0, 0.0, -90.0),
         mat=mats["Mat_Gold_Sign"],
         col=col,
