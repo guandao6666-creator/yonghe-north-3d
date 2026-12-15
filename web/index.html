@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>固始县永和高级中学 · 北永和 3D 校园云漫游</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div id="canvas-container" aria-label="北永和 3D 校园交互视图"></div>
+
+    <!-- Loading & Welcome Splash Overlay -->
+    <div id="splash" class="splash">
+      <div class="splash-card">
+        <div class="splash-badge">校友云返校 · 3D 实景校园</div>
+        <h1>固始县永和高级中学</h1>
+        <p class="splash-sub">北永和（校本部）第一人称自由探索</p>
+        <div class="progress-track">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+        <p id="loading-text" class="loading-text">正在加载 3D 校园模型…</p>
+        <button id="btn-enter" class="btn-enter" hidden>进入校园开始漫游</button>
+        <div class="splash-tips">
+          <span>💻 电脑：WASD 移动 · 拖拽或双击锁视角 · Shift 奔跑 · F 切换飞行</span>
+          <span>📱 手机：左下摇杆移动 · 右屏滑动环顾 · 一键打卡明信片</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Floating HUD -->
+    <header class="hud-top">
+      <div class="brand-pill">
+        <div class="brand-title">固始县永和高中 · 北永和</div>
+        <div id="location-label" class="brand-loc">📍 当前位置：南大门</div>
+      </div>
+      <div class="hud-actions">
+        <button id="btn-lighting" class="hud-btn" title="切换光照氛围">☀ 晴朗午后</button>
+        <button id="btn-mode" class="hud-btn" title="切换步行/航拍模式 (快捷键 F)">🚶 第一人称步行</button>
+        <button id="btn-photo" class="hud-btn hud-btn-gold" title="拍摄校友打卡明信片">📸 拍照打卡</button>
+        <button id="btn-help" class="hud-btn hud-btn-icon" title="操作说明">?</button>
+      </div>
+    </header>
+
+    <!-- Desktop subtle reticle when pointer locked -->
+    <div id="reticle" class="reticle" hidden></div>
+
+    <!-- Mobile Virtual Thumb Joystick -->
+    <div id="joystick-base" class="joystick-base" aria-label="移动摇杆">
+      <div id="joystick-knob" class="joystick-knob"></div>
+    </div>
+
+    <!-- Interactive 2D Minimap -->
+    <div class="minimap-wrap" title="点击小地图任意位置瞬移">
+      <canvas id="minimap" width="160" height="220"></canvas>
+      <div class="minimap-tag">校园导览 · 点击瞬移</div>
+    </div>
+
+    <!-- Bottom Landmark Teleport Dock -->
+    <nav id="landmark-dock" class="landmark-dock" aria-label="校园地标快捷瞬移"></nav>
+
+    <!-- Check-in Postcard Modal -->
+    <div id="postcard-modal" class="modal" hidden>
+      <div class="modal-card">
+        <div class="modal-head">
+          <span>📸 校友云返校 · 打卡明信片</span>
+          <button id="btn-close-modal" class="modal-close" aria-label="关闭">✕</button>
+        </div>
+        <img id="postcard-img" class="postcard-preview" alt="打卡明信片预览" />
+        <div class="modal-foot">
+          <span class="modal-tip">长按图片或点击保存，分享到同学群 / 朋友圈</span>
+          <a id="btn-download-postcard" class="btn-save" download="永和高中-校友云返校打卡.png">保存高清明信片</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Controls Help Toast -->
+    <div id="help-modal" class="modal" hidden>
+      <div class="modal-card modal-card-sm">
+        <div class="modal-head">
+          <span>🧭 操作指南</span>
+          <button id="btn-close-help" class="modal-close" aria-label="关闭">✕</button>
+        </div>
+        <ul class="help-list">
+          <li><strong>移动</strong>：电脑按 <code>WASD</code> / 方向键（<code>Shift</code> 加速）；手机拖动左下角虚拟摇杆</li>
+          <li><strong>环顾视角</strong>：按住鼠标拖拽（双击画面可锁定鼠标沉浸漫游，<code>ESC</code> 退出）；手机直接滑屏</li>
+          <li><strong>自由飞行</strong>：点右上角「步行/航拍」或按 <code>F</code> 键；飞行时 <code>Space/E</code> 上升，<code>C/Q</code> 下降</li>
+          <li><strong>快速打卡</strong>：点击底部地标一键瞬移，或直接点击右下角小地图跳到任意校园角落</li>
+        </ul>
+      </div>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
