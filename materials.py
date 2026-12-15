@@ -1,0 +1,459 @@
+"""Cycles PBR material library and Blender 5.3.1 sky worlds for North Yonghe High School."""
+import math
+import bpy
+
+
+def _new_mat(name: str) -> tuple[bpy.types.Material, bpy.types.NodeTree, bpy.types.Node, bpy.types.Node]:
+    if name in bpy.data.materials:
+        bpy.data.materials.remove(bpy.data.materials[name])
+    mat = bpy.data.materials.new(name=name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    out.location = (400, 0)
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (80, 0)
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat, nt, bsdf, out
+
+
+def _add_brick_shader(
+    name: str,
+    col1: tuple,
+    col2: tuple,
+    mortar: tuple,
+    scale: float,
+    brick_w: float,
+    row_h: float,
+    mortar_size: float,
+    roughness: float,
+    bump_strength: float,
+) -> bpy.types.Material:
+    mat, nt, bsdf, _ = _new_mat(name)
+    tex_coord = nt.nodes.new("ShaderNodeTexCoord")
+    mapping = nt.nodes.new("ShaderNodeMapping")
+    brick = nt.nodes.new("ShaderNodeTexBrick")
+    brick.offset = 0.5
+    brick.inputs["Color1"].default_value = col1
+    brick.inputs["Color2"].default_value = col2
+    brick.inputs["Mortar"].default_value = mortar
+    brick.inputs["Scale"].default_value = scale
+    brick.inputs["Mortar Size"].default_value = mortar_size
+    brick.inputs["Mortar Smooth"].default_value = 0.15
+    brick.inputs["Brick Width"].default_value = brick_w
+    brick.inputs["Row Height"].default_value = row_h
+
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 4.5
+    noise.inputs["Detail"].default_value = 6.0
+
+    mix_col = nt.nodes.new("ShaderNodeMix")
+    mix_col.data_type = "RGBA"
+    mix_col.blend_type = "MULTIPLY"
+    mix_col.inputs["Factor"].default_value = 0.14
+    mix_col.inputs["B"].default_value = (0.85, 0.80, 0.78, 1.0)
+
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = bump_strength
+    bump.inputs["Distance"].default_value = 0.012
+
+    nt.links.new(tex_coord.outputs["Object"], mapping.inputs["Vector"])
+    nt.links.new(mapping.outputs["Vector"], brick.inputs["Vector"])
+    nt.links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
+    nt.links.new(brick.outputs["Color"], mix_col.inputs["A"])
+    nt.links.new(mix_col.outputs["Result"], bsdf.inputs["Base Color"])
+    nt.links.new(brick.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    bsdf.inputs["Roughness"].default_value = roughness
+    return mat
+
+
+def _add_noise_pbr(
+    name: str,
+    base_col: tuple,
+    alt_col: tuple,
+    roughness: float,
+    metallic: float = 0.0,
+    noise_scale: float = 12.0,
+    bump_strength: float = 0.08,
+    coat: float = 0.0,
+) -> bpy.types.Material:
+    mat, nt, bsdf, _ = _new_mat(name)
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = noise_scale
+    noise.inputs["Detail"].default_value = 6.0
+    noise.inputs["Roughness"].default_value = 0.6
+
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.inputs["A"].default_value = base_col
+    mix.inputs["B"].default_value = alt_col
+
+    nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
+    nt.links.new(noise.outputs["Fac"], mix.inputs["Factor"])
+    nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["Metallic"].default_value = metallic
+    if coat > 0.0:
+        bsdf.inputs["Coat Weight"].default_value = coat
+
+    if bump_strength > 0.0:
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = bump_strength
+        bump.inputs["Distance"].default_value = 0.015
+        nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+        nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def _add_simple_pbr(
+    name: str,
+    color: tuple,
+    roughness: float = 0.5,
+    metallic: float = 0.0,
+    transmission: float = 0.0,
+    ior: float = 1.45,
+    coat: float = 0.0,
+    emission_strength: float = 0.0,
+) -> bpy.types.Material:
+    mat, _, bsdf, _ = _new_mat(name)
+    bsdf.inputs["Base Color"].default_value = color
+    bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["Metallic"].default_value = metallic
+    bsdf.inputs["IOR"].default_value = ior
+    if transmission > 0.0:
+        bsdf.inputs["Transmission Weight"].default_value = transmission
+    if coat > 0.0:
+        bsdf.inputs["Coat Weight"].default_value = coat
+    if emission_strength > 0.0:
+        bsdf.inputs["Emission Color"].default_value = color
+        bsdf.inputs["Emission Strength"].default_value = emission_strength
+    return mat
+
+
+def create_material_library() -> dict[str, bpy.types.Material]:
+    """Build and return the complete Cycles PBR material library."""
+    mats: dict[str, bpy.types.Material] = {}
+
+    # 1. Signature terracotta split-tile red brick (blossom.jpg / zhili.jpg)
+    mats["Mat_RedBrick_Tile"] = _add_brick_shader(
+        "Mat_RedBrick_Tile",
+        col1=(0.30, 0.055, 0.042, 1.0),
+        col2=(0.22, 0.038, 0.030, 1.0),
+        mortar=(0.08, 0.075, 0.075, 1.0),
+        scale=3.8,
+        brick_w=0.48,
+        row_h=0.14,
+        mortar_size=0.018,
+        roughness=0.52,
+        bump_strength=0.22,
+    )
+    # Slightly darker weathered brick for north dormitories
+    mats["Mat_RedBrick_Dark"] = _add_brick_shader(
+        "Mat_RedBrick_Dark",
+        col1=(0.21, 0.040, 0.032, 1.0),
+        col2=(0.15, 0.028, 0.024, 1.0),
+        mortar=(0.06, 0.058, 0.058, 1.0),
+        scale=3.8,
+        brick_w=0.48,
+        row_h=0.14,
+        mortar_size=0.018,
+        roughness=0.58,
+        bump_strength=0.22,
+    )
+
+    # 2. Stone cladding (Gate dry-hung granite & Dark granite plinth)
+    mats["Mat_Granite_Beige"] = _add_brick_shader(
+        "Mat_Granite_Beige",
+        col1=(0.66, 0.63, 0.57, 1.0),
+        col2=(0.60, 0.57, 0.52, 1.0),
+        mortar=(0.28, 0.27, 0.25, 1.0),
+        scale=0.85,
+        brick_w=1.2,
+        row_h=0.65,
+        mortar_size=0.012,
+        roughness=0.36,
+        bump_strength=0.12,
+    )
+    mats["Mat_Granite_Dark"] = _add_noise_pbr(
+        "Mat_Granite_Dark",
+        base_col=(0.045, 0.048, 0.052, 1.0),
+        alt_col=(0.085, 0.090, 0.098, 1.0),
+        roughness=0.20,
+        noise_scale=28.0,
+        bump_strength=0.04,
+        coat=0.35,
+    )
+
+    # 3. Metals & Signage
+    mats["Mat_Gold_Sign"] = _add_simple_pbr(
+        "Mat_Gold_Sign", (0.85, 0.56, 0.14, 1.0), roughness=0.20, metallic=0.96, coat=0.2
+    )
+    mats["Mat_White_Sign"] = _add_simple_pbr(
+        "Mat_White_Sign", (0.94, 0.94, 0.92, 1.0), roughness=0.25, metallic=0.15
+    )
+    mats["Mat_Dome_Metal"] = _add_noise_pbr(
+        "Mat_Dome_Metal",
+        base_col=(0.62, 0.66, 0.70, 1.0),
+        alt_col=(0.54, 0.58, 0.62, 1.0),
+        roughness=0.30,
+        metallic=0.84,
+        noise_scale=8.0,
+        bump_strength=0.03,
+    )
+    mats["Mat_Stainless_Steel"] = _add_simple_pbr(
+        "Mat_Stainless_Steel", (0.76, 0.78, 0.80, 1.0), roughness=0.22, metallic=0.95
+    )
+    mats["Mat_Bronze_Lamp"] = _add_simple_pbr(
+        "Mat_Bronze_Lamp", (0.14, 0.095, 0.055, 1.0), roughness=0.36, metallic=0.85
+    )
+    mats["Mat_Lamp_Globe"] = _add_simple_pbr(
+        "Mat_Lamp_Globe", (0.98, 0.94, 0.85, 1.0), roughness=0.18, emission_strength=1.5
+    )
+    mats["Mat_Rusty_Pergola"] = _add_noise_pbr(
+        "Mat_Rusty_Pergola",
+        base_col=(0.20, 0.075, 0.045, 1.0),
+        alt_col=(0.11, 0.050, 0.035, 1.0),
+        roughness=0.72,
+        metallic=0.55,
+        noise_scale=6.0,
+        bump_strength=0.14,
+    )
+    mats["Mat_Black_Iron"] = _add_simple_pbr(
+        "Mat_Black_Iron", (0.04, 0.042, 0.046, 1.0), roughness=0.38, metallic=0.82
+    )
+
+    # 4. Glazing, Frames & Walls
+    mats["Mat_Glass_Teal"] = _add_simple_pbr(
+        "Mat_Glass_Teal",
+        (0.06, 0.22, 0.28, 1.0),
+        roughness=0.05,
+        metallic=0.12,
+        transmission=0.45,
+        ior=1.52,
+        coat=0.6,
+    )
+    mats["Mat_Window_Frame"] = _add_simple_pbr(
+        "Mat_Window_Frame", (0.76, 0.78, 0.80, 1.0), roughness=0.32, metallic=0.55
+    )
+    mats["Mat_Window_Frame_Dark"] = _add_simple_pbr(
+        "Mat_Window_Frame_Dark", (0.09, 0.10, 0.11, 1.0), roughness=0.34, metallic=0.65
+    )
+    mats["Mat_Interior_Dark"] = _add_simple_pbr(
+        "Mat_Interior_Dark", (0.055, 0.06, 0.068, 1.0), roughness=0.85
+    )
+    mats["Mat_Plaster_White"] = _add_noise_pbr(
+        "Mat_Plaster_White",
+        base_col=(0.82, 0.81, 0.78, 1.0),
+        alt_col=(0.76, 0.75, 0.72, 1.0),
+        roughness=0.68,
+        noise_scale=10.0,
+        bump_strength=0.04,
+    )
+    mats["Mat_Lintel_Dark"] = _add_simple_pbr(
+        "Mat_Lintel_Dark", (0.035, 0.038, 0.042, 1.0), roughness=0.28, coat=0.25
+    )
+
+    # 5. Sports, Paving, Roads & Water
+    mats["Mat_Track_Rubber"] = _add_noise_pbr(
+        "Mat_Track_Rubber",
+        base_col=(0.30, 0.065, 0.050, 1.0),
+        alt_col=(0.24, 0.052, 0.040, 1.0),
+        roughness=0.82,
+        noise_scale=35.0,
+        bump_strength=0.10,
+    )
+    # Striped green athletic turf
+    turf_mat, nt, bsdf, _ = _new_mat("Mat_Turf_Green")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    wave = nt.nodes.new("ShaderNodeTexWave")
+    wave.wave_type = "BANDS"
+    wave.bands_direction = "Y"
+    wave.inputs["Scale"].default_value = 0.25
+    mix_t = nt.nodes.new("ShaderNodeMix")
+    mix_t.data_type = "RGBA"
+    mix_t.inputs["A"].default_value = (0.07, 0.24, 0.055, 1.0)
+    mix_t.inputs["B"].default_value = (0.10, 0.30, 0.075, 1.0)
+    nt.links.new(tc.outputs["Object"], wave.inputs["Vector"])
+    nt.links.new(wave.outputs["Fac"], mix_t.inputs["Factor"])
+    nt.links.new(mix_t.outputs["Result"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.88
+    mats["Mat_Turf_Green"] = turf_mat
+
+    mats["Mat_Concrete_Light"] = _add_noise_pbr(
+        "Mat_Concrete_Light",
+        base_col=(0.56, 0.55, 0.52, 1.0),
+        alt_col=(0.48, 0.47, 0.45, 1.0),
+        roughness=0.78,
+        noise_scale=4.0,
+        bump_strength=0.06,
+    )
+    mats["Mat_Concrete_Dark"] = _add_noise_pbr(
+        "Mat_Concrete_Dark",
+        base_col=(0.32, 0.32, 0.31, 1.0),
+        alt_col=(0.26, 0.26, 0.25, 1.0),
+        roughness=0.80,
+        noise_scale=5.0,
+        bump_strength=0.06,
+    )
+    mats["Mat_Asphalt"] = _add_noise_pbr(
+        "Mat_Asphalt",
+        base_col=(0.095, 0.098, 0.102, 1.0),
+        alt_col=(0.065, 0.068, 0.072, 1.0),
+        roughness=0.85,
+        noise_scale=22.0,
+        bump_strength=0.12,
+    )
+    mats["Mat_Water_Pond"] = _add_noise_pbr(
+        "Mat_Water_Pond",
+        base_col=(0.035, 0.12, 0.085, 1.0),
+        alt_col=(0.025, 0.09, 0.068, 1.0),
+        roughness=0.04,
+        noise_scale=16.0,
+        bump_strength=0.035,
+        coat=0.8,
+    )
+    mats["Mat_Court_Turquoise"] = _add_simple_pbr(
+        "Mat_Court_Turquoise", (0.08, 0.38, 0.36, 1.0), roughness=0.72
+    )
+    mats["Mat_Marking_Yellow"] = _add_simple_pbr(
+        "Mat_Marking_Yellow", (0.88, 0.68, 0.08, 1.0), roughness=0.55
+    )
+
+    # 6. Roofs, Flags, Bulletin, Solar
+    mats["Mat_Roof_Tile_Red"] = _add_noise_pbr(
+        "Mat_Roof_Tile_Red",
+        base_col=(0.32, 0.095, 0.065, 1.0),
+        alt_col=(0.24, 0.068, 0.048, 1.0),
+        roughness=0.62,
+        noise_scale=18.0,
+        bump_strength=0.14,
+    )
+    mats["Mat_Roof_Grey"] = _add_noise_pbr(
+        "Mat_Roof_Grey",
+        base_col=(0.44, 0.44, 0.42, 1.0),
+        alt_col=(0.35, 0.35, 0.34, 1.0),
+        roughness=0.82,
+        noise_scale=3.0,
+        bump_strength=0.08,
+    )
+    mats["Mat_Flag_Red"] = _add_simple_pbr("Mat_Flag_Red", (0.76, 0.035, 0.03, 1.0), roughness=0.70)
+    mats["Mat_Flag_Blue"] = _add_simple_pbr("Mat_Flag_Blue", (0.06, 0.42, 0.68, 1.0), roughness=0.70)
+    mats["Mat_Flag_Yellow"] = _add_simple_pbr("Mat_Flag_Yellow", (0.88, 0.72, 0.16, 1.0), roughness=0.70)
+    mats["Mat_Solar_Blue"] = _add_simple_pbr(
+        "Mat_Solar_Blue", (0.03, 0.08, 0.24, 1.0), roughness=0.14, metallic=0.35, coat=0.7
+    )
+    mats["Mat_Bulletin_Red"] = _add_simple_pbr(
+        "Mat_Bulletin_Red", (0.58, 0.05, 0.045, 1.0), roughness=0.38, metallic=0.25
+    )
+
+    # 7. Vegetation & Soil/Lawn
+    mats["Mat_Lawn_Grass"] = _add_noise_pbr(
+        "Mat_Lawn_Grass",
+        base_col=(0.085, 0.22, 0.055, 1.0),
+        alt_col=(0.12, 0.28, 0.070, 1.0),
+        roughness=0.90,
+        noise_scale=8.0,
+        bump_strength=0.12,
+    )
+    mats["Mat_Foliage_Cedar"] = _add_noise_pbr(
+        "Mat_Foliage_Cedar",
+        base_col=(0.038, 0.125, 0.052, 1.0),
+        alt_col=(0.058, 0.165, 0.068, 1.0),
+        roughness=0.78,
+        noise_scale=14.0,
+        bump_strength=0.14,
+    )
+    mats["Mat_Foliage_Camphor"] = _add_noise_pbr(
+        "Mat_Foliage_Camphor",
+        base_col=(0.065, 0.195, 0.055, 1.0),
+        alt_col=(0.105, 0.255, 0.072, 1.0),
+        roughness=0.72,
+        noise_scale=10.0,
+        bump_strength=0.12,
+    )
+    mats["Mat_Foliage_Willow"] = _add_noise_pbr(
+        "Mat_Foliage_Willow",
+        base_col=(0.11, 0.27, 0.065, 1.0),
+        alt_col=(0.16, 0.34, 0.085, 1.0),
+        roughness=0.74,
+        noise_scale=12.0,
+        bump_strength=0.10,
+    )
+    mats["Mat_Foliage_Blossom"] = _add_noise_pbr(
+        "Mat_Foliage_Blossom",
+        base_col=(0.94, 0.85, 0.87, 1.0),
+        alt_col=(0.98, 0.94, 0.95, 1.0),
+        roughness=0.68,
+        noise_scale=15.0,
+        bump_strength=0.08,
+    )
+    mats["Mat_Foliage_Burgundy"] = _add_simple_pbr(
+        "Mat_Foliage_Burgundy", (0.18, 0.035, 0.055, 1.0), roughness=0.76
+    )
+    mats["Mat_Lotus_Leaf"] = _add_noise_pbr(
+        "Mat_Lotus_Leaf",
+        base_col=(0.095, 0.26, 0.068, 1.0),
+        alt_col=(0.065, 0.20, 0.050, 1.0),
+        roughness=0.58,
+        noise_scale=18.0,
+        bump_strength=0.08,
+    )
+    mats["Mat_Bark"] = _add_noise_pbr(
+        "Mat_Bark",
+        base_col=(0.14, 0.095, 0.068, 1.0),
+        alt_col=(0.09, 0.062, 0.044, 1.0),
+        roughness=0.88,
+        noise_scale=16.0,
+        bump_strength=0.22,
+    )
+    return mats
+
+
+def _make_sky_world(
+    name: str,
+    sun_elev_deg: float,
+    sun_rot_deg: float,
+    aerosol: float,
+    strength: float,
+) -> bpy.types.World:
+    if name in bpy.data.worlds:
+        bpy.data.worlds.remove(bpy.data.worlds[name])
+    world = bpy.data.worlds.new(name)
+    world.use_nodes = True
+    nt = world.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputWorld")
+    out.location = (400, 0)
+    bg = nt.nodes.new("ShaderNodeBackground")
+    bg.location = (160, 0)
+    bg.inputs["Strength"].default_value = strength
+    sky = nt.nodes.new("ShaderNodeTexSky")
+    sky.location = (-160, 0)
+    sky.sky_type = "MULTIPLE_SCATTERING"
+    sky.sun_disc = True
+    sky.sun_size = math.radians(0.65)
+    sky.sun_intensity = 1.0
+    sky.sun_elevation = math.radians(sun_elev_deg)
+    sky.sun_rotation = math.radians(sun_rot_deg)
+    sky.altitude = 80.0
+    sky.air_density = 1.15
+    sky.aerosol_density = aerosol
+    sky.ozone_density = 1.2
+    nt.links.new(sky.outputs["Color"], bg.inputs["Color"])
+    nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
+    return world
+
+
+def setup_worlds() -> tuple[bpy.types.World, bpy.types.World]:
+    """Create sunny afternoon (active) and golden sunset sky worlds for Blender 5.3.1."""
+    w_afternoon = _make_sky_world(
+        "World_Afternoon", sun_elev_deg=29.0, sun_rot_deg=218.0, aerosol=1.25, strength=0.35
+    )
+    w_sunset = _make_sky_world(
+        "World_Sunset", sun_elev_deg=7.5, sun_rot_deg=255.0, aerosol=2.40, strength=0.45
+    )
+    bpy.context.scene.world = w_afternoon
+    return w_afternoon, w_sunset
