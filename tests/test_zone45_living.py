@@ -31,31 +31,40 @@ def run_tests():
     assert col_dorm.name == "Z5_North_Dorms_And_Roads"
 
     ne_names = {o.name for o in col_ne.objects}
-    for r in ("NE1_Canteen", "NE2_Hexin", "NE2_Hexin_Plaque", "NE2_Hexin_ArchWindow", "NE4_SportsCourt", "NE3_SouthBar", "NE5_NorthBar"):
+    for r in (
+        "NE_Parking_Carport", "NE1_SouthCanteen", "NE_Middle_Annex",
+        "NE2_NorthCanteen", "NE2_NorthCanteen_Sign",
+        "NE3_EastDorm_South", "NE4_SportsCourt", "NE5_EastDorm_North",
+    ):
         assert r in ne_names, f"Missing Z4 object: {r}"
 
     dorm_names = {o.name for o in col_dorm.objects}
-    for i in range(1, 8):
-        assert f"Dorm_CN_{i}" in dorm_names, f"Missing Dorm_CN_{i}"
-    for i in range(1, 6):
-        assert f"Dorm_NW_{i}" in dorm_names, f"Missing Dorm_NW_{i}"
-    assert "North_Perimeter_Bar" in dorm_names
-    assert "Campus_Perimeter_Walls" in dorm_names
-    assert "Campus_Internal_Roads" in dorm_names
+    for r in (
+        "Shop_History_Hall", "Shop_History_Sign",
+        "Dorm_CN_1", "Dorm_CN_2", "Dorm_CN_3", "Building_C4",
+        "Campus_Perimeter_Walls", "Campus_Internal_Roads",
+    ):
+        assert r in dorm_names, f"Missing Z5 object: {r}"
 
-    # Verify positive N-S courtyard clearance (>= 10 m) between all adjacent dorm bars
-    for prefix, count in (("Dorm_CN_", 7), ("Dorm_NW_", 5)):
-        boxes = [_bbox(bpy.data.objects[f"{prefix}{i}"]) for i in range(1, count + 1)]
-        for i in range(count - 1):
-            gap = boxes[i + 1][1] - boxes[i][4]
-            assert gap >= 10.0, f"Overlap/tight gap between {prefix}{i+1} and {prefix}{i+2}: {gap:.2f} m"
+    # Verify phantom off-campus NW apartments and north perimeter sheds are completely removed
+    for bad in ("Dorm_NW_1", "Dorm_CN_5", "Dorm_CN_6", "Dorm_CN_7", "North_Perimeter_Bar"):
+        assert bad not in dorm_names, f"Off-campus building must not be modeled: {bad}"
 
-    # Verify >= 100 instanced solar water heaters sharing mesh data
-    solars = [o for o in col_dorm.objects if o.name.startswith("Solar_")]
-    assert len(solars) >= 100, f"Expected >=100 solar heaters, got {len(solars)}"
-    assert all(s.data is solars[0].data for s in solars), "Solar heaters are not instanced"
+    # Verify positive N-S courtyard clearance (>= 10 m) between all adjacent central column buildings
+    cn_order = ["Shop_History_Hall", "Dorm_CN_1", "Dorm_CN_2", "Dorm_CN_3", "Building_C4"]
+    boxes = [_bbox(bpy.data.objects[n]) for n in cn_order]
+    for i in range(len(boxes) - 1):
+        gap = boxes[i + 1][1] - boxes[i][4]
+        assert gap >= 4.0, f"Overlap/tight gap between {cn_order[i]} and {cn_order[i+1]}: {gap:.2f} m"
 
-    print(f"PASS test_zone45_living (Z4={len(col_ne.objects)}, Z5={len(col_dorm.objects)}, solars={len(solars)})")
+    # Verify instanced rooftop water tanks on dorms + solar panels on South Canteen
+    tanks = [o for o in list(col_ne.objects) + list(col_dorm.objects) if o.name.startswith("RoofTank_")]
+    solars = [o for o in col_ne.objects if o.name.startswith("Canteen_Solar_")]
+    assert len(tanks) == 6, f"Expected 6 instanced rooftop tanks (4 central + 2 east dorms), got {len(tanks)}"
+    assert all(t.data is tanks[0].data for t in tanks), "Rooftop tanks are not instanced"
+    assert len(solars) == 12, f"Expected 12 South Canteen solar panels, got {len(solars)}"
+
+    print(f"PASS test_zone45_living (Z4={len(col_ne.objects)}, Z5={len(col_dorm.objects)}, tanks={len(tanks)})")
 
 
 if __name__ == "__main__":

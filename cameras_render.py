@@ -1,4 +1,4 @@
-"""Cycles OptiX GPU setup and 6 architectural verification cameras for North Yonghe High School."""
+"""Cycles OptiX GPU setup and 8 architectural verification cameras for North Yonghe High School."""
 import os
 import bpy
 from mathutils import Vector
@@ -93,51 +93,65 @@ def _create_targeted_camera(
 
 
 def setup_cameras() -> list[bpy.types.Object]:
-    """Create 6 dedicated architectural verification cameras matching reference photo angles."""
+    """Create 8 dedicated architectural verification cameras matching drone video & reference angles."""
     col = ac.get_or_create_collection("Cameras")
     cams = [
         _create_targeted_camera(
             "Cam_01_Aerial_South",
-            location=(12.0, -124.0, 80.0),
-            target=(-15.0, 118.0, 8.0),
+            location=(12.0, -124.0, 82.0),
+            target=(-18.0, 128.0, 8.0),
             col=col,
-            lens=33.0,
+            lens=31.0,
         ),
         _create_targeted_camera(
             "Cam_02_Main_Gate",
-            location=(-2.5, -38.0, 3.0),
-            target=(-2.5, 24.0, 9.2),
+            location=(-2.5, -39.0, 4.2),
+            target=(-2.5, 22.0, 8.8),
             col=col,
-            lens=33.0,
+            lens=31.0,
         ),
         _create_targeted_camera(
             "Cam_03_Dexin_Plaza",
-            location=(20.0, 31.0, 19.5),
-            target=(-1.5, 84.0, 10.2),
+            location=(22.5, 31.0, 20.0),
+            target=(-1.0, 86.0, 11.8),
             col=col,
             lens=25.0,
         ),
         _create_targeted_camera(
             "Cam_04_Teaching_Wings",
-            location=(51.0, 122.0, 4.8),
-            target=(65.0, 152.0, 12.8),
+            location=(45.5, 125.0, 7.2),
+            target=(62.5, 152.0, 13.5),
             col=col,
             lens=26.0,
         ),
         _create_targeted_camera(
             "Cam_05_Sports_Track",
-            location=(-96.0, 108.0, 16.0),
-            target=(-132.0, 215.0, 5.5),
+            location=(-86.0, 54.0, 46.0),
+            target=(-130.0, 185.0, 4.0),
             col=col,
             lens=26.0,
         ),
         _create_targeted_camera(
             "Cam_06_Top_Orthographic",
-            location=(-50.0, 225.0, 620.0),
-            target=(-50.0, 225.0, 0.0),
+            location=(-48.0, 220.0, 620.0),
+            target=(-48.0, 220.0, 0.0),
             col=col,
             ortho=True,
-            ortho_scale=510.0,
+            ortho_scale=500.0,
+        ),
+        _create_targeted_camera(
+            "Cam_07_Dexin_North",
+            location=(0.0, 196.0, 25.5),
+            target=(0.0, 115.0, 14.5),
+            col=col,
+            lens=26.0,
+        ),
+        _create_targeted_camera(
+            "Cam_08_NE_Canteens_Dorms",
+            location=(-48.0, 165.0, 68.0),
+            target=(12.0, 305.0, 6.0),
+            col=col,
+            lens=26.0,
         ),
     ]
     bpy.context.scene.camera = cams[0]
@@ -171,7 +185,6 @@ def render_all_cameras(
         bpy.ops.render.render(write_still=True)
         saved.append(out_png)
         print(f"RENDERED [{backend}]: {out_png}", flush=True)
-    # Restore default perspective resolution & main aerial camera
     scene.render.resolution_x = res_x
     scene.render.resolution_y = res_y
     scene.camera = cameras[0]

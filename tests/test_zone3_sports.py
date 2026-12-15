@@ -32,7 +32,9 @@ def run_tests():
 
     required = [
         "Track_Surface", "Track_Lanes", "Track_Infield_Turf",
-        "Track_Rostrum", "Track_Fence", "SW_Plaza", "SW_Frontage_Building",
+        "Track_Rostrum", "Track_Fence", "SW_Plaza",
+        "SW_Frontage_Building", "SW_Building_Sign_AI",
+        "SW_Kindergarten_Yard", "SW_Parking_Yard",
     ]
     for r in required:
         assert r in names, f"Missing Zone 3 object: {r}"
@@ -42,16 +44,24 @@ def run_tests():
     tl = _bbox(bpy.data.objects["Track_Lanes"])
     assert tl[2] >= ts[5] - 1e-4, f"Track lanes Z-fighting with track surface: lanes_min={tl[2]}, track_max={ts[5]}"
 
-    # Verify track spans ~72m E-W x ~139m N-S
+    # Verify unmarked green grass infield (single turf material, no goalposts or soccer lines)
+    infield = bpy.data.objects["Track_Infield_Turf"]
+    assert len(infield.data.materials) == 1, f"Track infield must be unmarked grass (got {len(infield.data.materials)} mats)"
+
+    # Verify full-length west bleachers (>= 100 m N-S)
+    rb = _bbox(bpy.data.objects["Track_Rostrum"])
+    assert (rb[4] - rb[1]) >= 100.0, f"West bleachers too short: {rb[4] - rb[1]:.2f} m"
+
+    # Verify track spans ~72m E-W x ~126-140m N-S
     tw = ts[3] - ts[0]
     td = ts[4] - ts[1]
     assert 68.0 <= tw <= 76.0, f"Track width off: {tw:.2f}"
-    assert 134.0 <= td <= 146.0, f"Track length off: {td:.2f}"
+    assert 124.0 <= td <= 144.0, f"Track length off: {td:.2f}"
 
-    # Verify SW Frontage Building height (14.5..18.5 m) & sits south of SW Plaza without overlap
+    # Verify SW 3F Building height (12.5..16.5 m including stair housings) & sits south of SW Plaza without overlap
     sh = _bbox(bpy.data.objects["SW_Frontage_Building"])
     sp = _bbox(bpy.data.objects["SW_Plaza"])
-    assert 14.5 <= sh[5] <= 18.5, f"SW frontage building height off: {sh[5]:.2f}"
+    assert 12.5 <= sh[5] <= 16.5, f"SW 3F building height off: {sh[5]:.2f}"
     assert sh[4] <= sp[1] + 2.0, f"SW building overlaps SW plaza: hall_y2={sh[4]}, plaza_y1={sp[1]}"
 
     print(f"PASS test_zone3_sports ({len(col.objects)} objects in Z3)")

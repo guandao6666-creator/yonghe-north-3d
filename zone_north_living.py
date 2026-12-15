@@ -1,16 +1,19 @@
-"""Zone 4 & 5: NE Square Courtyard Halls (Canteen & Hexin Building with Arched Window),
-NE Twin Bars & Sports Court, 12 North Dormitory Bars with White South Balconies &
-Solar Water-Heater Arrays, North Perimeter Bar, Internal Roads & Campus Perimeter Walls."""
+"""Zone 4 & 5 (Drone-Verified Ground Truth):
+- Z4_NE_Halls: Teacher Parking Lot + Curved Teal Carport, NE1 South Canteen (2F + veranda + solar + ducts),
+  Middle 2F Annex + East Side Gate, NE2 North Canteen (日上餐饮, 2F + 1F concrete roof + HVAC bank),
+  NE3 & NE5 East 6F Flat-Roof Dormitories flanking NE4 Fenced Mini Turf Football Pitch.
+- Z5_North_Dorms_And_Roads: Terraced Campus Shop / History Hall (1F terrace + V-stairs + 2F shop),
+  3 Red-Brick Central Dorms (5F/4F/4F) + 1 Cream 4F Building (C4) with flat tar/concrete roofs & tanks,
+  Continuous Central N-S Avenue running into Dexin North Portal, and Exact Stepped Campus Perimeter Walls."""
 import math
 import random
 import bpy
 import bmesh
 import config
 import assets_common as ac
-from zone_main_complex import _build_arch_window
 
 
-def _build_dorm_bar(
+def _build_flat_dorm_bar(
     name: str,
     x_min: float,
     y_min: float,
@@ -18,24 +21,30 @@ def _build_dorm_bar(
     y_max: float,
     floors: int,
     floor_h: float,
-    flat_roof_only: bool,
+    style: str,
+    roof_type: str,
+    blue_shed: bool,
     mats: dict,
     props: dict,
     col: bpy.types.Collection,
-    solar_start_idx: int,
+    tank_idx: int,
 ) -> tuple[bpy.types.Object, int]:
-    """Build a 6F North Yonghe dark red-brick dormitory bar with south white open balconies,
-    north corridor windows, red-brown pitched roof ridge, and instanced solar heaters."""
+    """Build a flat-roofed Yonghe dormitory/institutional building with central projecting staircore,
+    south white balconies (or uniform cream window bands), dark tar / concrete flat roof,
+    rooftop stainless water tank, and optional small sky-blue rooftop shed (drone #05-#08/#17)."""
+    facade_mat = mats["Mat_Cream_Facade"] if style == "cream" else mats["Mat_RedBrick_Dark"]
+    roof_mat = mats["Mat_Roof_Grey"] if roof_type == "concrete" else mats["Mat_Roof_Tar"]
     mat_list = [
-        mats["Mat_RedBrick_Dark"],      # 0
+        facade_mat,                     # 0
         mats["Mat_Granite_Dark"],       # 1
         mats["Mat_Plaster_White"],      # 2
         mats["Mat_Stainless_Steel"],    # 3
         mats["Mat_Window_Frame_Dark"],  # 4
         mats["Mat_Glass_Teal"],         # 5
         mats["Mat_Interior_Dark"],      # 6
-        mats["Mat_Roof_Tile_Red"],      # 7
-        mats["Mat_Roof_Grey"],          # 8
+        roof_mat,                       # 7
+        mats["Mat_Roof_Blue"],          # 8
+        mats["Mat_Concrete_Light"],     # 9
     ]
     bm = bmesh.new()
     w = x_max - x_min
@@ -43,209 +52,443 @@ def _build_dorm_bar(
     cx = 0.5 * (x_min + x_max)
     cy = 0.5 * (y_min + y_max)
     total_h = floors * floor_h
-    balc_d = 1.55
+    balc_d = 1.50 if style == "brick" else 0.0
 
     # Base plinth
     ac._add_bm_box(bm, (cx, cy, 0.30), (w + 0.14, d + 0.14, 0.60), 1)
-    # Main dark red-brick core (recessed behind south balconies)
+
+    # Main volume
     core_d = d - balc_d
     core_cy = y_min + balc_d + core_d * 0.5
     ac._add_bm_box(bm, (cx, core_cy, 0.60 + (total_h - 0.60) * 0.5), (w, core_d, total_h - 0.60), 0)
-    # White plaster south balcony back-wall liner (distinctive bright south facade in aerial-gate.jpg)
-    ac._add_bm_box(bm, (cx, y_min + balc_d - 0.04, 0.60 + (total_h - 0.60) * 0.5), (w - 0.8, 0.08, total_h - 0.65), 2)
-    # End gable walls full depth
-    for ex in (x_min + 0.28, x_max - 0.28):
-        ac._add_bm_box(bm, (ex, cy, 0.60 + (total_h - 0.60) * 0.5), (0.56, d, total_h - 0.60), 0)
 
-    # Rhythmic balcony bays (approx 16 bays along ~70m bar)
+    if style == "brick":
+        # White plaster south balcony back-wall liner + end gable walls + projecting central staircore
+        ac._add_bm_box(bm, (cx, y_min + balc_d - 0.04, 0.60 + (total_h - 0.60) * 0.5), (w - 0.8, 0.08, total_h - 0.65), 2)
+        for ex in (x_min + 0.28, x_max - 0.28):
+            ac._add_bm_box(bm, (ex, cy, 0.60 + (total_h - 0.60) * 0.5), (0.56, d, total_h - 0.60), 0)
+        # Central projecting staircore breaking south balcony bands + north shaft + rooftop penthouse (drone #06/#07/#17)
+        ac._add_bm_box(bm, (cx, y_min + 0.65, total_h * 0.5 + 0.45), (4.6, 1.6, total_h + 0.9), 0)
+        for fl_st in range(floors):
+            ac._add_framed_window(bm, (cx, y_min - 0.16, (fl_st + 0.52) * floor_h), 2.1, 1.85, "SOUTH", 4, 5, 6, cols=2, rows=2)
+        ac._add_bm_box(bm, (cx, y_max + 0.85, total_h * 0.5 + 0.5), (6.4, 2.2, total_h + 1.0), 0)
+        ac._add_bm_box(bm, (cx, cy, total_h + 1.45), (6.4, 4.8, 2.7), 0)
+        ac._add_bm_box(bm, (cx, cy, total_h + 2.86), (6.6, 5.0, 0.14), 7)
+
     n_bays = max(10, int(round(w / 4.4)))
     bay_w = (w - 0.6) / n_bays
     for fl in range(floors):
         zf = fl * floor_h
-        # Continuous balcony slab
-        ac._add_bm_box(bm, (cx, y_min + balc_d * 0.5, zf + 0.11), (w - 0.3, balc_d, 0.22), 2)
-        # Front balcony parapet & stainless rail (floors >= 1)
-        if fl >= 1:
-            ac._add_bm_box(bm, (cx, y_min + 0.12, zf + 0.45), (w - 0.4, 0.18, 0.58), 2)
-            ac._add_bm_box(bm, (cx, y_min + 0.12, zf + 0.96), (w - 0.4, 0.06, 0.06), 3)
-            ac._add_bm_box(bm, (cx, y_min + 0.12, zf + 1.14), (w - 0.4, 0.06, 0.06), 3)
-        for b in range(n_bays):
-            bx0 = x_min + 0.3 + b * bay_w
-            bmx = bx0 + bay_w * 0.5
-            # White room-divider wing walls between balconies
-            if b > 0:
-                ac._add_bm_box(bm, (bx0, y_min + balc_d * 0.5, zf + floor_h * 0.5), (0.22, balc_d, floor_h), 2)
-            # Sliding glass balcony door/window on south inner wall
-            ac._add_framed_window(bm, (bmx, y_min + balc_d - 0.06, zf + 1.55), min(bay_w * 0.62, 2.3), 2.05, "SOUTH", 4, 5, 6, cols=2, rows=2)
-            # North facade corridor windows (every bay)
-            ac._add_framed_window(bm, (bmx, y_max + 0.03, zf + 1.75), min(bay_w * 0.54, 2.0), 1.55, "NORTH", 4, 5, 6, cols=2, rows=2)
+        if style == "brick":
+            ac._add_bm_box(bm, (cx, y_min + balc_d * 0.5, zf + 0.11), (w - 0.3, balc_d, 0.22), 2)
+            if fl >= 1:
+                ac._add_bm_box(bm, (cx, y_min + 0.12, zf + 0.45), (w - 0.4, 0.18, 0.58), 2)
+                ac._add_bm_box(bm, (cx, y_min + 0.12, zf + 0.96), (w - 0.4, 0.06, 0.06), 3)
+                ac._add_bm_box(bm, (cx, y_min + 0.12, zf + 1.14), (w - 0.4, 0.06, 0.06), 3)
+            for b in range(n_bays):
+                bx0 = x_min + 0.3 + b * bay_w
+                bmx = bx0 + bay_w * 0.5
+                if abs(bmx - cx) < 2.6:
+                    continue  # leave clean central red-brick staircore break on south facade
+                if b > 0:
+                    ac._add_bm_box(bm, (bx0, y_min + balc_d * 0.5, zf + floor_h * 0.5), (0.22, balc_d, floor_h), 2)
+                ac._add_framed_window(bm, (bmx, y_min + balc_d - 0.06, zf + 1.55), min(bay_w * 0.62, 2.3), 2.05, "SOUTH", 4, 5, 6, cols=2, rows=2)
+                if abs(bmx - cx) > 3.5:
+                    ac._add_framed_window(bm, (bmx, y_max + 0.03, zf + 1.75), min(bay_w * 0.54, 2.0), 1.55, "NORTH", 4, 5, 6, cols=2, rows=2)
+        else:
+            # Uniform horizontal window bands for Building C4 cream institutional block (drone #07)
+            for b in range(n_bays):
+                bmx = x_min + 0.3 + (b + 0.5) * bay_w
+                ac._add_framed_window(bm, (bmx, y_min - 0.03, zf + 1.70), min(bay_w * 0.72, 2.8), 1.75, "SOUTH", 4, 5, 6, cols=3, rows=2)
+                ac._add_framed_window(bm, (bmx, y_max + 0.03, zf + 1.70), min(bay_w * 0.72, 2.8), 1.75, "NORTH", 4, 5, 6, cols=3, rows=2)
 
-    # Roof treatment: flat grey service deck + optional north red-brown pitched roof ridge
-    ac._add_bm_box(bm, (cx, cy, total_h + 0.12), (w - 0.4, d - 0.4, 0.24), 8)
+    # Flat waterproof tar / concrete roof deck + parapet wall (NO pitched red roof!)
+    ac._add_bm_box(bm, (cx, cy, total_h + 0.12), (w - 0.4, d - 0.4, 0.24), 7)
     for py_p in (y_min + 0.20, y_max - 0.20):
         ac._add_bm_box(bm, (cx, py_p, total_h + 0.55), (w, 0.38, 1.10), 0)
+        ac._add_bm_box(bm, (cx, py_p, total_h + 1.14), (w + 0.08, 0.46, 0.10), 9)
     for px_p in (x_min + 0.20, x_max - 0.20):
         ac._add_bm_box(bm, (px_p, cy, total_h + 0.55), (0.38, d, 1.10), 0)
+        ac._add_bm_box(bm, (px_p, cy, total_h + 1.14), (0.46, d + 0.08, 0.10), 9)
 
-    if not flat_roof_only:
-        # Pitched red-brown tile roof ridge covering the north 45% of roof (clearly visible on satellite)
-        ridge_d = d * 0.46
-        ridge_cy = y_max - ridge_d * 0.5 - 0.3
-        ridge_h = 2.35
-        v0 = bm.verts.new((x_min + 0.2, ridge_cy - ridge_d * 0.5, total_h + 0.25))
-        v1 = bm.verts.new((x_max - 0.2, ridge_cy - ridge_d * 0.5, total_h + 0.25))
-        v2 = bm.verts.new((x_max - 0.2, ridge_cy + ridge_d * 0.5, total_h + 0.25))
-        v3 = bm.verts.new((x_min + 0.2, ridge_cy + ridge_d * 0.5, total_h + 0.25))
-        vr0 = bm.verts.new((x_min + 0.2, ridge_cy, total_h + 0.25 + ridge_h))
-        vr1 = bm.verts.new((x_max - 0.2, ridge_cy, total_h + 0.25 + ridge_h))
-        for verts_f in ((v0, v1, vr1, vr0), (v2, v3, vr0, vr1), (v3, v0, vr0), (v1, v2, vr1)):
-            f = bm.faces.new(verts_f)
-            f.material_index = 7
+    # Optional small sky-blue corrugated rooftop shed (seen on Dorm C3 NE & Building C4 SE, drone #07)
+    if blue_shed:
+        shed_x = x_max - 8.5
+        shed_y = (y_max - 4.2) if style == "brick" else (y_min + 4.2)
+        ac._add_bm_box(bm, (shed_x, shed_y, total_h + 1.35), (8.2, 4.6, 2.3), 2)
+        ac._add_bm_box(bm, (shed_x, shed_y, total_h + 2.60), (8.8, 5.2, 0.28), 8)
 
     obj = ac.finalize_bmesh(name, bm, mat_list, col)
 
-    # Populate south flat roof deck with instanced solar water heaters
-    idx = solar_start_idx
-    if not flat_roof_only:
-        n_solars = 12
-        for k in range(n_solars):
-            sx = x_min + 4.5 + (w - 9.0) * (k / max(1, n_solars - 1))
-            sy = y_min + d * 0.28
-            idx += 1
-            ac.place_instance(props["solar_heater"], f"Solar_{idx:03d}", (sx, sy, total_h + 0.24), col)
-    return obj, idx
+    # Instanced rooftop stainless water tank unit (drone #06/#07/#17)
+    tank_idx += 1
+    ac.place_instance(props["water_tank"], f"RoofTank_{tank_idx:02d}", (cx - 7.5, cy, total_h + 0.24), col)
+    return obj, tank_idx
 
 
-def _build_courtyard_hall(
-    name: str,
-    x_min: float,
-    y_min: float,
-    x_max: float,
-    y_max: float,
-    floors: int,
-    floor_h: float,
-    mats: dict,
-    col: bpy.types.Collection,
-    with_hexin_arch: bool = False,
-) -> bpy.types.Object:
-    """Build a square hollow-courtyard (回-shaped) red-brick hall (NE1 Canteen / NE2 Hexin)."""
-    mat_list = [
-        mats["Mat_RedBrick_Tile"],      # 0
-        mats["Mat_Granite_Dark"],       # 1
-        mats["Mat_Window_Frame"],       # 2
-        mats["Mat_Glass_Teal"],         # 3
-        mats["Mat_Interior_Dark"],      # 4
-        mats["Mat_Roof_Grey"],          # 5
-        mats["Mat_Concrete_Light"],     # 6
-        mats["Mat_Plaster_White"],      # 7
-    ]
+def _build_terraced_shop_hall(mats: dict, col: bpy.types.Collection) -> bpy.types.Object:
+    """Build the Terraced Campus Shop / History Hall (drone #05/#12/#16/#30):
+    South half = 1F red-brick base + huge raised pale-grey 2F concrete terrace + symmetric
+    V-shaped double exterior staircase on south wall; North half = 2F red-brick shop strip
+    with black tar roof & dark-green '照相 复印 礼品 理发 校史荣誉室' fascia signboard."""
+    nc = config.ZONES["north_center"]
+    tx1, ty1, tx2, ty2 = config.bbox_px_to_m(*nc["shop_hall_terrace_px"])
+    nx1, ny1, nx2, ny2 = config.bbox_px_to_m(*nc["shop_hall_north_px"])
+    # Keep neatly aligned & clear of central boulevard (x <= -12.0)
+    x1 = min(tx1, nx1)
+    x2 = min(max(tx2, nx2), -12.0)
+    w = x2 - x1
+    cx = 0.5 * (x1 + x2)
+
     bm = bmesh.new()
-    w = x_max - x_min
-    d = y_max - y_min
-    cx = 0.5 * (x_min + x_max)
-    cy = 0.5 * (y_min + y_max)
-    total_h = floors * floor_h
-    ring_w = 13.0  # perimeter wing thickness around central open lightwell
+    h1 = 4.0
+    h2 = 7.8
 
-    # Base plinth
-    ac._add_bm_box(bm, (cx, cy, 0.35), (w + 0.2, d + 0.2, 0.70), 1)
-    # 4 perimeter wings forming hollow square (回-shape)
-    ac._add_bm_box(bm, (cx, y_min + ring_w * 0.5, 0.70 + (total_h - 0.70) * 0.5), (w, ring_w, total_h - 0.70), 0)
-    ac._add_bm_box(bm, (cx, y_max - ring_w * 0.5, 0.70 + (total_h - 0.70) * 0.5), (w, ring_w, total_h - 0.70), 0)
-    ac._add_bm_box(bm, (x_min + ring_w * 0.5, cy, 0.70 + (total_h - 0.70) * 0.5), (ring_w, d - 2 * ring_w, total_h - 0.70), 0)
-    ac._add_bm_box(bm, (x_max - ring_w * 0.5, cy, 0.70 + (total_h - 0.70) * 0.5), (ring_w, d - 2 * ring_w, total_h - 0.70), 0)
-    # Central courtyard paving
-    ac._add_bm_box(bm, (cx, cy, 0.15), (w - 2 * ring_w, d - 2 * ring_w, 0.30), 6)
+    # 1. South Half: 1F red-brick base + huge pale-grey 2F concrete rooftop terrace + parapet
+    td = ty2 - ty1
+    tcy = 0.5 * (ty1 + ty2)
+    ac._add_bm_box(bm, (cx, tcy, h1 * 0.5), (w, td, h1), 0)
+    ac._add_bm_box(bm, (cx, tcy, h1 + 0.12), (w + 0.2, td + 0.2, 0.24), 1)  # pale-grey 2F terrace slab
+    # Terrace low concrete safety parapet on S, W, E edges (leaving center opening for V-stairs)
+    ac._add_bm_box(bm, (x1 + 0.22, tcy, h1 + 0.65), (0.42, td, 1.05), 1)
+    ac._add_bm_box(bm, (x2 - 0.22, tcy, h1 + 0.65), (0.42, td, 1.05), 1)
+    for sx0, sx1 in ((x1, cx - 3.0), (cx + 3.0, x2)):
+        ac._add_bm_box(bm, (0.5 * (sx0 + sx1), ty1 + 0.22, h1 + 0.65), (sx1 - sx0, 0.42, 1.05), 1)
 
-    # Grand stepped west boulevard entry portico
-    ac._add_bm_box(bm, (x_min - 1.4, cy, 0.22), (2.8, 14.0, 0.44), 6)
-    ac._add_bm_box(bm, (x_min - 1.2, cy, floor_h + 0.15), (2.6, 13.5, 0.50), 6)
-    for dy in (-5.5, -2.0, 2.0, 5.5):
-        ac._add_bm_box(bm, (x_min - 2.1, cy + dy, floor_h * 0.5), (0.65, 0.65, floor_h), 0)
-
-    # Fenestration on all 4 exterior facades
-    n_x = 8
-    n_y = 8
-    for fl in range(floors):
-        zm = (fl + 0.54) * floor_h
-        for i in range(n_x):
-            wx = x_min + 3.0 + (w - 6.0) * (i + 0.5) / n_x
-            ac._add_framed_window(bm, (wx, y_min - 0.03, zm), 3.6, 2.1, "SOUTH", 2, 3, 4, cols=3, rows=2)
-            ac._add_framed_window(bm, (wx, y_max + 0.03, zm), 3.6, 2.1, "NORTH", 2, 3, 4, cols=3, rows=2)
-        for j in range(n_y):
-            wy = y_min + 3.0 + (d - 6.0) * (j + 0.5) / n_y
-            # Leave clear brick zones on Hexin west facade for 5F arched window AND 2F-4F vertical plaque
-            skip_arch = with_hexin_arch and fl == floors - 1 and abs(wy - cy) < 5.5
-            skip_plaque = with_hexin_arch and (1 <= fl <= 3) and abs(wy - (cy - 8.0)) < 3.2
-            if not (skip_arch or skip_plaque):
-                ac._add_framed_window(bm, (x_min - 0.03, wy, zm), 3.6, 2.1, "WEST", 2, 3, 4, cols=3, rows=2)
-            ac._add_framed_window(bm, (x_max + 0.03, wy, zm), 3.6, 2.1, "EAST", 2, 3, 4, cols=3, rows=2)
-
-    # Roof deck & red-brick parapet
-    ac._add_bm_box(bm, (cx, y_min + ring_w * 0.5, total_h + 0.12), (w - 0.5, ring_w - 0.5, 0.24), 5)
-    ac._add_bm_box(bm, (cx, y_max - ring_w * 0.5, total_h + 0.12), (w - 0.5, ring_w - 0.5, 0.24), 5)
-    ac._add_bm_box(bm, (x_min + ring_w * 0.5, cy, total_h + 0.12), (ring_w - 0.5, d - 2 * ring_w + 0.5, 0.24), 5)
-    ac._add_bm_box(bm, (x_max - ring_w * 0.5, cy, total_h + 0.12), (ring_w - 0.5, d - 2 * ring_w + 0.5, 0.24), 5)
-    for py_p in (y_min + 0.22, y_max - 0.22):
-        ac._add_bm_box(bm, (cx, py_p, total_h + 0.60), (w, 0.44, 1.20), 0)
-        ac._add_bm_box(bm, (cx, py_p, total_h + 1.25), (w + 0.12, 0.52, 0.12), 6)
-    for px_p in (x_min + 0.22, x_max - 0.22):
-        ac._add_bm_box(bm, (px_p, cy, total_h + 0.60), (0.44, d, 1.20), 0)
-        ac._add_bm_box(bm, (px_p, cy, total_h + 1.25), (0.52, d + 0.12, 0.12), 6)
-
-    obj = ac.finalize_bmesh(name, bm, mat_list, col)
-
-    # Hexin Building signature arched central window & vertical gold plaque on WEST boulevard facade (corridor.jpg)
-    if with_hexin_arch:
-        _build_arch_window(
-            "NE2_Hexin_ArchWindow",
-            cx=cy,
-            y_face=x_min - 0.06,
-            z_base=(floors - 1) * floor_h + 0.2,
-            radius=3.1,
-            facing="WEST",
-            mats=mats,
-            col=col,
+    # Symmetric V-shaped / double exterior staircase on South facade rising from ground to 2F terrace (drone #05)
+    ac._add_bm_box(bm, (cx, ty1 - 1.6, h1 * 0.5), (5.8, 3.2, h1), 1)  # central upper landing pier
+    for sign in (-1.0, 1.0):
+        # 12 stepped flights descending left & right from central landing
+        for st in range(12):
+            u = (st + 0.5) / 12.0
+            sx = cx + sign * (2.9 + u * 7.2)
+            sh = h1 * (1.0 - u * 0.92)
+            ac._add_bm_box(bm, (sx, ty1 - 1.55, sh * 0.5), (0.65, 2.5, sh), 1)
+        # Sloped outer concrete stair handrail wall
+        ac._add_bm_box(
+            bm,
+            (cx + sign * 6.5, ty1 - 2.75, h1 * 0.52 + 0.55),
+            (8.2, 0.22, 0.95),
+            1,
+            rot_euler=(0.0, sign * math.radians(28.0), 0.0),
         )
-        ac.create_3d_text(
-            "NE2_Hexin_Plaque",
-            config.BUILDING_NAMES["ne2"],
-            "plaque",
-            size=2.0,
-            extrude=0.09,
-            location=(x_min - 0.16, cy - 8.0, total_h * 0.62),
-            rotation_deg=(90.0, 0.0, -90.0),
-            mat=mats["Mat_Gold_Sign"],
-            col=col,
-            vertical=True,
-        )
+
+    # 1F South shopfront windows under terrace
+    for b in range(10):
+        bx = x1 + 3.0 + (w - 6.0) * (b + 0.5) / 10.0
+        if abs(bx - cx) > 10.5:
+            ac._add_framed_window(bm, (bx, ty1 - 0.03, 2.0), 3.4, 2.2, "SOUTH", 2, 3, 4, cols=3, rows=2)
+
+    # 2. North Half: 2-story red-brick shop/History Hall block + black tar roof + dark-green signboard (drone #05/#16)
+    ny1 = ty2 - 0.2  # seamless abutment with south terrace
+    nd = ny2 - ny1
+    ncy = 0.5 * (ny1 + ny2)
+    ac._add_bm_box(bm, (cx, ncy, h2 * 0.5), (w, nd, h2), 0)
+    ac._add_bm_box(bm, (cx, ncy, h2 + 0.12), (w - 0.4, nd - 0.4, 0.24), 5)  # black tar flat roof
+    for py_p in (ny1 + 0.20, ny2 - 0.20):
+        ac._add_bm_box(bm, (cx, py_p, h2 + 0.50), (w, 0.38, 0.95), 0)
+    for px_p in (x1 + 0.20, x2 - 0.20):
+        ac._add_bm_box(bm, (px_p, ncy, h2 + 0.50), (0.38, nd, 0.95), 0)
+
+    # Continuous dark-green signboard fascia across 2F south facade overlooking terrace (drone #05)
+    ac._add_bm_box(bm, (cx, ny1 - 0.14, h1 + 3.25), (w - 2.4, 0.16, 1.15), 6)
+    for b in range(12):
+        bx = x1 + 2.5 + (w - 5.0) * (b + 0.5) / 12.0
+        ac._add_framed_window(bm, (bx, ny1 - 0.03, h1 + 1.65), 3.2, 1.9, "SOUTH", 2, 3, 4, cols=3, rows=2)
+        ac._add_framed_window(bm, (bx, ny2 + 0.03, 2.0), 3.2, 1.9, "NORTH", 2, 3, 4, cols=3, rows=2)
+        ac._add_framed_window(bm, (bx, ny2 + 0.03, h1 + 1.85), 3.2, 1.9, "NORTH", 2, 3, 4, cols=3, rows=2)
+
+    obj = ac.finalize_bmesh(
+        "Shop_History_Hall",
+        bm,
+        [
+            mats["Mat_RedBrick_Tile"], mats["Mat_Concrete_Light"],
+            mats["Mat_Window_Frame"], mats["Mat_Glass_Teal"],
+            mats["Mat_Interior_Dark"], mats["Mat_Roof_Tar"],
+            mats["Mat_Sign_Green"],
+        ],
+        col,
+    )
+
+    # Raised white text on dark-green fascia signboard
+    ac.create_3d_text(
+        "Shop_History_Sign",
+        config.SIGNAGE_TEXT["shop_fascia"],
+        "slogan",
+        size=0.78,
+        extrude=0.04,
+        location=(cx, ny1 - 0.24, h1 + 3.25),
+        rotation_deg=(90.0, 0.0, 0.0),
+        mat=mats["Mat_White_Sign"],
+        col=col,
+    )
     return obj
 
 
+def _build_south_canteen(mats: dict, props: dict, col: bpy.types.Collection) -> bpy.types.Object:
+    """Build NE1 South Canteen Hall (2F, solid flat tar hall roof with raised E/W roof strips,
+    long covered light-grey west veranda, south roof solar panels & tall north exhaust ducts, drone #05/#11/#12)."""
+    ne = config.ZONES["ne_halls"]
+    x1, y1, x2, y2 = config.bbox_px_to_m(*ne["ne1_south_canteen_px"])
+    w, d = x2 - x1, y2 - y1
+    cx, cy = 0.5 * (x1 + x2), 0.5 * (y1 + y2)
+    h = 9.0  # 2 stories x 4.5m
+
+    bm = bmesh.new()
+    # Base plinth + solid 2F red-brick rectangular hall volume
+    ac._add_bm_box(bm, (cx, cy, 0.35), (w + 0.2, d + 0.2, 0.70), 1)
+    ac._add_bm_box(bm, (cx, cy, 0.70 + (h - 0.70) * 0.5), (w, d, h - 0.70), 0)
+    # Solid dark-tarred flat hall roof flanked by slightly raised E/W perimeter roof strips (drone #05/#11)
+    ac._add_bm_box(bm, (cx, cy, h + 0.12), (w - 0.5, d - 0.5, 0.24), 5)
+    for sx_strip in (x1 + 3.2, x2 - 3.2):
+        ac._add_bm_box(bm, (sx_strip, cy, h + 0.65), (6.0, d - 0.6, 0.85), 5)
+    for py_p in (y1 + 0.22, y2 - 0.22):
+        ac._add_bm_box(bm, (cx, py_p, h + 0.65), (w, 0.44, 1.15), 0)
+    for px_p in (x1 + 0.22, x2 - 0.22):
+        ac._add_bm_box(bm, (px_p, cy, h + 0.65), (0.44, d, 1.15), 0)
+
+    # Long covered light-grey ground-level veranda along West avenue facade (drone #05/#11)
+    ver_w = 4.4
+    ac._add_bm_box(bm, (x1 - ver_w * 0.5, cy, 0.16), (ver_w, d - 2.0, 0.32), 6)
+    ac._add_bm_box(bm, (x1 - ver_w * 0.5, cy, 4.15), (ver_w + 0.4, d - 1.5, 0.36), 6)
+    for i in range(9):
+        vy = y1 + 2.5 + (d - 5.0) * (i / 8.0)
+        ac._add_bm_box(bm, (x1 - ver_w + 0.35, vy, 2.15), (0.35, 0.35, 3.85), 6)
+
+    # Tall silver kitchen exhaust ducts on North facade (drone #11/#18)
+    for dx in (-14.0, -7.0, 0.0, 7.0, 14.0):
+        ac._add_bm_box(bm, (cx + dx, y2 + 0.85, h * 0.5 + 0.8), (1.1, 1.1, h + 1.4), 7)
+        ac._add_bm_box(bm, (cx + dx, y2 + 0.85, h + 1.65), (1.45, 1.45, 0.45), 7)
+
+    # Fenestration on all 4 facades
+    for fl in range(2):
+        zm = (fl + 0.54) * 4.5
+        for i in range(8):
+            wx = x1 + 3.0 + (w - 6.0) * (i + 0.5) / 8.0
+            ac._add_framed_window(bm, (wx, y1 - 0.03, zm), 3.8, 2.3, "SOUTH", 2, 3, 4, cols=3, rows=2)
+            ac._add_framed_window(bm, (wx, y2 + 0.03, zm), 3.6, 2.2, "NORTH", 2, 3, 4, cols=3, rows=2)
+            wy = y1 + 3.0 + (d - 6.0) * (i + 0.5) / 8.0
+            ac._add_framed_window(bm, (x1 - 0.03, wy, zm), 3.8, 2.3, "WEST", 2, 3, 4, cols=3, rows=2)
+            ac._add_framed_window(bm, (x2 + 0.03, wy, zm), 3.8, 2.3, "EAST", 2, 3, 4, cols=3, rows=2)
+
+    obj = ac.finalize_bmesh(
+        "NE1_SouthCanteen",
+        bm,
+        [
+            mats["Mat_RedBrick_Tile"], mats["Mat_Granite_Dark"],
+            mats["Mat_Window_Frame"], mats["Mat_Glass_Teal"],
+            mats["Mat_Interior_Dark"], mats["Mat_Roof_Tar"],
+            mats["Mat_Concrete_Light"], mats["Mat_Stainless_Steel"],
+        ],
+        col,
+    )
+
+    # Row of blue solar collector panels along South roof parapet (drone #05)
+    for k in range(12):
+        sx = x1 + 4.0 + (w - 8.0) * (k / 11.0)
+        ac.place_instance(props["solar_heater"], f"Canteen_Solar_{k+1:02d}", (sx, y1 + 3.5, h + 0.24), col)
+    return obj
+
+
+def _build_north_canteen_rishang(mats: dict, col: bpy.types.Collection) -> bpy.types.Object:
+    """Build NE2 North Canteen ('日上餐饮', drone #06/#11/#18):
+    2F black-roofed red-brick perimeter wings wrapping a 1F-high flat weathered grey concrete
+    roofed dining hall (NOT open to ground), covered west entrance portico, SW corner '日上餐饮'
+    gold plaque, and 9 industrial silver/blue/orange HVAC & kitchen exhaust units along south edge."""
+    ne = config.ZONES["ne_halls"]
+    x1, y1, x2, y2 = config.bbox_px_to_m(*ne["ne2_north_canteen_px"])
+    w, d = x2 - x1, y2 - y1
+    cx, cy = 0.5 * (x1 + x2), 0.5 * (y1 + y2)
+    h2 = 9.0
+    h1 = 4.6
+    ring_w = 12.0
+
+    bm = bmesh.new()
+    # Base plinth
+    ac._add_bm_box(bm, (cx, cy, 0.35), (w + 0.2, d + 0.2, 0.70), 1)
+    # 1F-high solid enclosed central dining hall with flat weathered grey concrete roof (NOT open sky!)
+    ac._add_bm_box(bm, (cx, cy, h1 * 0.5), (w - 2 * ring_w + 1.0, d - 2 * ring_w + 1.0, h1), 6)
+    ac._add_bm_box(bm, (cx, cy, h1 + 0.10), (w - 2 * ring_w + 0.6, d - 2 * ring_w + 0.6, 0.20), 6)
+    # 2F perimeter red-brick wings wrapping the central hall
+    ac._add_bm_box(bm, (cx, y1 + ring_w * 0.5, 0.70 + (h2 - 0.70) * 0.5), (w, ring_w, h2 - 0.70), 0)
+    ac._add_bm_box(bm, (cx, y2 - ring_w * 0.5, 0.70 + (h2 - 0.70) * 0.5), (w, ring_w, h2 - 0.70), 0)
+    ac._add_bm_box(bm, (x1 + ring_w * 0.5, cy, 0.70 + (h2 - 0.70) * 0.5), (ring_w, d - 2 * ring_w, h2 - 0.70), 0)
+    ac._add_bm_box(bm, (x2 - ring_w * 0.5, cy, 0.70 + (h2 - 0.70) * 0.5), (ring_w, d - 2 * ring_w, h2 - 0.70), 0)
+
+    # Dark tar flat roofs + brick parapets on the 4 perimeter wings
+    ac._add_bm_box(bm, (cx, y1 + ring_w * 0.5, h2 + 0.12), (w - 0.5, ring_w - 0.5, 0.24), 5)
+    ac._add_bm_box(bm, (cx, y2 - ring_w * 0.5, h2 + 0.12), (w - 0.5, ring_w - 0.5, 0.24), 5)
+    ac._add_bm_box(bm, (x1 + ring_w * 0.5, cy, h2 + 0.12), (ring_w - 0.5, d - 2 * ring_w + 0.5, 0.24), 5)
+    ac._add_bm_box(bm, (x2 - ring_w * 0.5, cy, h2 + 0.12), (ring_w - 0.5, d - 2 * ring_w + 0.5, 0.24), 5)
+    for py_p in (y1 + 0.22, y2 - 0.22):
+        ac._add_bm_box(bm, (cx, py_p, h2 + 0.58), (w, 0.44, 1.10), 0)
+    for px_p in (x1 + 0.22, x2 - 0.22):
+        ac._add_bm_box(bm, (px_p, cy, h2 + 0.58), (0.44, d, 1.10), 0)
+
+    # Covered west entrance portico
+    ac._add_bm_box(bm, (x1 - 2.0, cy, 0.20), (4.0, 15.0, 0.40), 6)
+    ac._add_bm_box(bm, (x1 - 1.8, cy, 4.45), (3.8, 14.5, 0.45), 6)
+    for dy in (-6.0, -2.0, 2.0, 6.0):
+        ac._add_bm_box(bm, (x1 - 3.2, cy + dy, 2.3), (0.55, 0.55, 4.2), 0)
+
+    # Dark signboard backing on SW corner for "日上餐饮" (drone #18)
+    ac._add_bm_box(bm, (x1 - 0.14, y1 + 5.8, h2 - 1.3), (0.18, 9.2, 2.2), 1)
+
+    # Bank of 9 heavy industrial silver/blue/orange HVAC & tall rooftop-reaching kitchen exhaust risers (drone #11/#18)
+    for i in range(9):
+        hx = x1 + 4.2 + (w - 8.4) * (i / 8.0)
+        mat_i = 7 if i % 3 == 0 else (8 if i % 3 == 1 else 9)
+        ac._add_bm_box(bm, (hx, y1 - 1.35, 1.45), (2.4, 2.2, 2.7), mat_i)
+        ac._add_bm_box(bm, (hx, y1 - 0.85, (h2 + 1.6) * 0.5), (1.05, 1.05, h2 + 1.6), 7)
+        ac._add_bm_box(bm, (hx, y1 - 0.85, h2 + 1.80), (1.45, 1.45, 0.45), 7)  # silver exhaust hood above parapet
+
+    # Fenestration on all 4 exterior facades
+    for fl in range(2):
+        zm = (fl + 0.54) * 4.5
+        for i in range(8):
+            wx = x1 + 3.0 + (w - 6.0) * (i + 0.5) / 8.0
+            ac._add_framed_window(bm, (wx, y1 - 0.03, zm), 3.6, 2.2, "SOUTH", 2, 3, 4, cols=3, rows=2)
+            ac._add_framed_window(bm, (wx, y2 + 0.03, zm), 3.6, 2.2, "NORTH", 2, 3, 4, cols=3, rows=2)
+            wy = y1 + 3.0 + (d - 6.0) * (i + 0.5) / 8.0
+            if not (fl == 1 and wy < y1 + 11.0):  # clear SW corner plaque zone
+                ac._add_framed_window(bm, (x1 - 0.03, wy, zm), 3.6, 2.2, "WEST", 2, 3, 4, cols=3, rows=2)
+            ac._add_framed_window(bm, (x2 + 0.03, wy, zm), 3.6, 2.2, "EAST", 2, 3, 4, cols=3, rows=2)
+
+    obj = ac.finalize_bmesh(
+        "NE2_NorthCanteen",
+        bm,
+        [
+            mats["Mat_RedBrick_Tile"], mats["Mat_Granite_Dark"],
+            mats["Mat_Window_Frame"], mats["Mat_Glass_Teal"],
+            mats["Mat_Interior_Dark"], mats["Mat_Roof_Tar"],
+            mats["Mat_Roof_Grey"], mats["Mat_Stainless_Steel"],
+            mats["Mat_Sign_Blue"], mats["Mat_Marking_Yellow"],
+        ],
+        col,
+    )
+
+    # Gold corner plaque "日上餐饮" on SW corner facing Central Avenue (drone #18)
+    ac.create_3d_text(
+        "NE2_NorthCanteen_Sign",
+        config.SIGNAGE_TEXT["north_canteen"],
+        "plaque",
+        size=1.45,
+        extrude=0.07,
+        location=(x1 - 0.28, y1 + 5.8, h2 - 1.3),
+        rotation_deg=(90.0, 0.0, -90.0),
+        mat=mats["Mat_Gold_Sign"],
+        col=col,
+    )
+    return obj
+
+
+def _build_parking_carport_and_annex(mats: dict, col: bpy.types.Collection) -> None:
+    """Build Staff Parking Lot + Curved Cyan-Teal Carport (south of South Canteen),
+    Middle 2F Red-Brick Annex (between South & North Canteens), and East Side Gate + Kiosk (drone #12/#13/#18)."""
+    ne = config.ZONES["ne_halls"]
+    z_p = config.ELEV["plaza"]
+    z_m = config.ELEV["marking"]
+
+    # 1. Staff Parking Lot + Curved Translucent Teal Corrugated Carport (drone #12/#13/#30)
+    px1, py1, px2, py2 = config.bbox_px_to_m(*ne["parking_lot_px"])
+    cx1, cy1, cx2, cy2 = config.bbox_px_to_m(*ne["carport_px"])
+    bm_pk = bmesh.new()
+    # Concrete parking lot surface + painted white parking stalls
+    ac._add_bm_box(bm_pk, (0.5 * (px1 + px2), 0.5 * (py1 + py2), z_p - 0.03), (px2 - px1, py2 - py1, 0.06), 0)
+    for sy in range(int(py1 + 3), int(py2 - 3), 3):
+        ac._add_bm_box(bm_pk, (cx1 - 8.5, float(sy), z_m - 0.01), (5.2, 0.10, 0.01), 1)
+    # Curved cyan-teal corrugated carport canopy along east edge (multi-segment arched roof + steel posts)
+    ccx = 0.5 * (cx1 + cx2)
+    ccy = 0.5 * (cy1 + cy2)
+    cw, cd = cx2 - cx1, cy2 - cy1
+    n_arc = 7
+    for i in range(n_arc):
+        u0 = (i / n_arc) - 0.5
+        u1 = ((i + 1) / n_arc) - 0.5
+        um = 0.5 * (u0 + u1)
+        seg_w = cw / n_arc + 0.12
+        arch_z = 3.1 + math.cos(um * math.pi) * 0.75
+        tilt = -math.sin(um * math.pi) * 0.35
+        ac._add_bm_box(bm_pk, (ccx + um * cw, ccy, arch_z), (seg_w, cd, 0.10), 2, rot_euler=(0, tilt, 0))
+    for py_post in range(int(cy1 + 1), int(cy2), 5):
+        ac._add_bm_cyl(bm_pk, (cx1 + 0.5, float(py_post), 1.55), 0.09, 0.09, 3.1, segments=8, mat_idx=3)
+        ac._add_bm_cyl(bm_pk, (cx2 - 0.5, float(py_post), 1.55), 0.09, 0.09, 3.1, segments=8, mat_idx=3)
+    # Tiny red-roofed hut at SE corner of parking lot (drone #12/#13)
+    ac._add_bm_box(bm_pk, (px2 - 3.5, py1 + 2.8, 1.5), (4.6, 3.8, 3.0), 4)
+    ac._add_bm_box(bm_pk, (px2 - 3.5, py1 + 2.8, 3.25), (5.2, 4.4, 0.48), 5)
+
+    ac.finalize_bmesh(
+        "NE_Parking_Carport",
+        bm_pk,
+        [
+            mats["Mat_Concrete_Light"], mats["Mat_White_Sign"],
+            mats["Mat_Carport_Teal"], mats["Mat_Stainless_Steel"],
+            mats["Mat_Plaster_White"], mats["Mat_Roof_Tile_Red"],
+        ],
+        col,
+    )
+
+    # 2. Middle 2F E-W Red-Brick Annex (between South & North Canteens) + East Side Gate Kiosk (drone #11/#18)
+    ax1, ay1, ax2, ay2 = config.bbox_px_to_m(*ne["ne_middle_annex_px"])
+    aw, ad = ax2 - ax1, ay2 - ay1
+    acx, acy = 0.5 * (ax1 + ax2), 0.5 * (ay1 + ay2)
+    ah = 7.6
+    bm_ax = bmesh.new()
+    ac._add_bm_box(bm_ax, (acx, acy, ah * 0.5), (aw, ad, ah), 0)
+    ac._add_bm_box(bm_ax, (acx, acy, ah + 0.10), (aw - 0.4, ad - 0.4, 0.20), 4)  # black flat tar roof
+    for fl in range(2):
+        zm = (fl + 0.55) * 3.7
+        for i in range(7):
+            wx = ax1 + 2.5 + (aw - 5.0) * (i + 0.5) / 7.0
+            ac._add_framed_window(bm_ax, (wx, ay1 - 0.03, zm), 2.8, 1.8, "SOUTH", 1, 2, 3, cols=2, rows=2)
+            ac._add_framed_window(bm_ax, (wx, ay2 + 0.03, zm), 2.8, 1.8, "NORTH", 1, 2, 3, cols=2, rows=2)
+    # East Side Gate + tiny red-brick guard kiosk at east perimeter wall (drone #18)
+    gx1, gy1, gx2, gy2 = config.bbox_px_to_m(*ne["ne_east_gate_px"])
+    ac._add_bm_box(bm_ax, (74.8, 0.5 * (gy1 + gy2) - 2.2, 1.65), (4.2, 3.6, 3.3), 0)
+    ac._add_bm_box(bm_ax, (74.8, 0.5 * (gy1 + gy2) - 2.2, 3.42), (4.6, 4.0, 0.24), 4)
+    ac._add_bm_box(bm_ax, (78.2, 0.5 * (gy1 + gy2) + 2.2, 1.15), (0.35, 6.2, 2.2), 5)  # metal gate leaf
+
+    ac.finalize_bmesh(
+        "NE_Middle_Annex",
+        bm_ax,
+        [
+            mats["Mat_RedBrick_Tile"], mats["Mat_Window_Frame"],
+            mats["Mat_Glass_Teal"], mats["Mat_Interior_Dark"],
+            mats["Mat_Roof_Tar"], mats["Mat_Stainless_Steel"],
+        ],
+        col,
+    )
+
+
 def build_zone_north_living(mats: dict, trees: dict, props: dict) -> tuple[bpy.types.Collection, bpy.types.Collection]:
-    """Build Zone 4 (NE Canteen, Hexin Building, NE Twin Bars & Sports Court) and
-    Zone 5 (12 North Dormitory Bars, North Perimeter Bar, Internal Roads & Campus Walls)."""
+    """Build Zone 4 (Parking+Carport, South Canteen, Middle Annex, North Canteen 日上餐饮,
+    NE3 & NE5 6F Flat-Roof Dorms, NE4 Fenced Mini Pitch) and Zone 5 (Terraced Shop/History Hall,
+    3 Red-Brick Central Dorms + 1 Cream 4F Building, Central Avenue & Stepped Perimeter Walls)."""
     col_ne = ac.get_or_create_collection("Z4_NE_Halls")
     col_dorm = ac.get_or_create_collection("Z5_North_Dorms_And_Roads")
     ne = config.ZONES["ne_halls"]
+    nc = config.ZONES["north_center"]
 
-    # 1. NE-1 South Square Hall: Canteen (3F = 13.5 m)
-    x1, y1, x2, y2 = config.bbox_px_to_m(*ne["ne1_canteen_px"])
-    _build_courtyard_hall("NE1_Canteen", x1, y1, x2, y2, floors=3, floor_h=4.5, mats=mats, col=col_ne, with_hexin_arch=False)
+    # 1. Staff Parking Lot + Curved Teal Carport + Middle 2F Annex + East Side Gate
+    _build_parking_carport_and_annex(mats, col_ne)
 
-    # 2. NE-2 North Square Hall: Hexin Building (5F = 19.5 m, arched window + vertical gold 和馨楼)
-    x1, y1, x2, y2 = config.bbox_px_to_m(*ne["ne2_hexin_px"])
-    _build_courtyard_hall("NE2_Hexin", x1, y1, x2, y2, floors=5, floor_h=3.9, mats=mats, col=col_ne, with_hexin_arch=True)
+    # 2. NE1 South Canteen & NE2 North Canteen (日上餐饮)
+    _build_south_canteen(mats, props, col_ne)
+    _build_north_canteen_rishang(mats, col_ne)
 
-    # 3. NE-3 & NE-5 Twin Red-Ridge Bars flanking NE-4 Green Sports Court
-    solar_idx = 0
-    for bname, key in (("NE3_SouthBar", "ne3_south_bar_px"), ("NE5_NorthBar", "ne5_north_bar_px")):
+    # 3. NE3 & NE5 Matching 6-Story Red-Brick East Dorms (flat black tar roofs + rooftop tanks)
+    tank_idx = 0
+    for bname, key in (("NE3_EastDorm_South", "ne3_east_dorm_south_px"), ("NE5_EastDorm_North", "ne5_east_dorm_north_px")):
         bx1, by1, bx2, by2 = config.bbox_px_to_m(*ne[key])
-        # Keep clear of Central-North dorms east edge (x >= 2.0)
         bx1 = max(bx1, 2.5)
-        _, solar_idx = _build_dorm_bar(bname, bx1, by1, bx2, by2, floors=5, floor_h=3.5, flat_roof_only=False, mats=mats, props=props, col=col_ne, solar_start_idx=solar_idx)
+        _, tank_idx = _build_flat_dorm_bar(
+            bname, bx1, by1, bx2, by2, floors=6, floor_h=3.45,
+            style="brick", roof_type="tar", blue_shed=False,
+            mats=mats, props=props, col=col_ne, tank_idx=tank_idx,
+        )
 
-    cx1, cy1, cx2, cy2 = config.bbox_px_to_m(*ne["ne4_green_court_px"])
+    # 4. NE4 Fenced E-W Artificial-Turf Mini Football Pitch (striped green turf + markings + goals + fence, drone #07/#08)
+    cx1, cy1, cx2, cy2 = config.bbox_px_to_m(*ne["ne4_mini_pitch_px"])
     cx1 = max(cx1, 2.5)
     bm_ct = bmesh.new()
     cw, cd = cx2 - cx1, cy2 - cy1
@@ -253,102 +496,117 @@ def build_zone_north_living(mats: dict, trees: dict, props: dict) -> tuple[bpy.t
     z_t = config.ELEV["track"]
     z_m = config.ELEV["marking"]
     ac._add_bm_box(bm_ct, (ccx, ccy, z_t - 0.03), (cw, cd, 0.06), 0)
-    ac._add_bm_box(bm_ct, (ccx, ccy + cd * 0.44, z_m), (cw * 0.90, 0.14, 0.01), 1)
-    ac._add_bm_box(bm_ct, (ccx, ccy - cd * 0.44, z_m), (cw * 0.90, 0.14, 0.01), 1)
-    ac._add_bm_box(bm_ct, (ccx - cw * 0.45, ccy, z_m), (0.14, cd * 0.88, 0.01), 1)
-    ac._add_bm_box(bm_ct, (ccx + cw * 0.45, ccy, z_m), (0.14, cd * 0.88, 0.01), 1)
-    ac._add_bm_box(bm_ct, (ccx, ccy, z_m), (0.14, cd * 0.88, 0.01), 1)
-    ac.finalize_bmesh("NE4_SportsCourt", bm_ct, [mats["Mat_Turf_Green"], mats["Mat_White_Sign"]], col_ne)
-
-    # 4. Central-North 7 Student Dormitory Bars (Dorm_CN_1..7)
-    for i, px_box in enumerate(config.ZONES["dorms_cn"], 1):
-        dx1, dy1, dx2, dy2 = config.bbox_px_to_m(*px_box)
-        # Keep neatly west of central boulevard (x <= -12.0)
-        dx2 = min(dx2, -12.0)
-        _, solar_idx = _build_dorm_bar(
-            f"Dorm_CN_{i}", dx1, dy1, dx2, dy2,
-            floors=6, floor_h=3.4, flat_roof_only=(i == 1),
-            mats=mats, props=props, col=col_dorm, solar_start_idx=solar_idx,
-        )
-
-    # 5. Far-NW 5 Student Dormitory Bars (Dorm_NW_1..5, north of running track)
-    for i, px_box in enumerate(config.ZONES["dorms_nw"], 1):
-        dx1, dy1, dx2, dy2 = config.bbox_px_to_m(*px_box)
-        dx2 = min(dx2, -96.0)
-        _, solar_idx = _build_dorm_bar(
-            f"Dorm_NW_{i}", dx1, dy1, dx2, dy2,
-            floors=6, floor_h=3.4, flat_roof_only=False,
-            mats=mats, props=props, col=col_dorm, solar_start_idx=solar_idx,
-        )
-
-    # 6. Far-North Long Perimeter Bar (3 clean segments across campus north edge)
-    nx1, ny1, nx2, ny2 = config.bbox_px_to_m(*config.ZONES["north_perimeter_bar_px"])
-    bm_nb = bmesh.new()
-    seg_w = (nx2 - nx1 - 12.0) / 3.0
-    for s in range(3):
-        sx0 = nx1 + s * (seg_w + 6.0)
-        sx1 = sx0 + seg_w
-        scx, scy = 0.5 * (sx0 + sx1), 0.5 * (ny1 + ny2)
-        sd = ny2 - ny1
-        sh = 14.5
-        ac._add_bm_box(bm_nb, (scx, scy, sh * 0.5), (seg_w, sd, sh), 0)
-        ac._add_bm_box(bm_nb, (scx, scy, sh + 0.45), (seg_w + 0.2, sd + 0.2, 0.90), 3)
-        for fl in range(4):
-            zm = (fl + 0.52) * 3.5
-            for k in range(10):
-                wx = sx0 + 3.0 + (seg_w - 6.0) * (k + 0.5) / 10.0
-                ac._add_framed_window(bm_nb, (wx, ny1 - 0.03, zm), 2.8, 1.8, "SOUTH", 1, 2, 4, cols=2, rows=2)
+    # Crisp white E-W mini football pitch markings (stepped 2mm to avoid coplanar overlap)
+    pw_m, pd_m = cw * 0.88, cd * 0.84
+    ac._add_bm_box(bm_ct, (ccx, ccy + pd_m * 0.5, z_m), (pw_m, 0.14, 0.01), 1)
+    ac._add_bm_box(bm_ct, (ccx, ccy - pd_m * 0.5, z_m), (pw_m, 0.14, 0.01), 1)
+    ac._add_bm_box(bm_ct, (ccx - pw_m * 0.5, ccy, z_m + 0.002), (0.14, pd_m, 0.01), 1)
+    ac._add_bm_box(bm_ct, (ccx + pw_m * 0.5, ccy, z_m + 0.002), (0.14, pd_m, 0.01), 1)
+    ac._add_bm_box(bm_ct, (ccx, ccy, z_m + 0.002), (0.14, pd_m, 0.01), 1)
+    # Penalty boxes & mini goals on West & East ends
+    for sign in (-1.0, 1.0):
+        ex = ccx + sign * (pw_m * 0.5)
+        ac._add_bm_box(bm_ct, (ex - sign * 7.5, ccy, z_m + 0.002), (0.12, 16.0, 0.01), 1)
+        ac._add_bm_box(bm_ct, (ex - sign * 3.75, ccy + 8.0, z_m), (7.5, 0.12, 0.01), 1)
+        ac._add_bm_box(bm_ct, (ex - sign * 3.75, ccy - 8.0, z_m), (7.5, 0.12, 0.01), 1)
+        # Tubular steel goal
+        ac._add_bm_cyl(bm_ct, (ex + sign * 0.2, ccy - 2.6, z_t + 1.1), 0.05, 0.05, 2.2, segments=6, mat_idx=2)
+        ac._add_bm_cyl(bm_ct, (ex + sign * 0.2, ccy + 2.6, z_t + 1.1), 0.05, 0.05, 2.2, segments=6, mat_idx=2)
+        ac._add_bm_box(bm_ct, (ex + sign * 0.2, ccy, z_t + 2.2), (0.10, 5.3, 0.10), 2)
+    # Perimeter dark steel mesh fence posts & rails around mini pitch
+    for fy_f in (cy1 + 0.4, cy2 - 0.4):
+        ac._add_bm_box(bm_ct, (ccx, fy_f, z_t + 3.6), (cw, 0.07, 0.07), 3)
+        for px_f in range(int(cx1), int(cx2), 6):
+            ac._add_bm_box(bm_ct, (float(px_f), fy_f, z_t + 1.8), (0.08, 0.08, 3.6), 3)
+    for fx_f in (cx1 + 0.4, cx2 - 0.4):
+        ac._add_bm_box(bm_ct, (fx_f, ccy, z_t + 3.6), (0.07, cd, 0.07), 3)
+        for py_f in range(int(cy1), int(cy2), 6):
+            ac._add_bm_box(bm_ct, (fx_f, float(py_f), z_t + 1.8), (0.08, 0.08, 3.6), 3)
     ac.finalize_bmesh(
-        "North_Perimeter_Bar",
-        bm_nb,
-        [mats["Mat_RedBrick_Dark"], mats["Mat_Window_Frame_Dark"], mats["Mat_Glass_Teal"], mats["Mat_Roof_Tile_Red"], mats["Mat_Interior_Dark"]],
-        col_dorm,
+        "NE4_SportsCourt",
+        bm_ct,
+        [mats["Mat_Turf_Green"], mats["Mat_White_Sign"], mats["Mat_Stainless_Steel"], mats["Mat_Black_Iron"]],
+        col_ne,
     )
 
-    # 7. Campus Internal Spine Roads & Paved Walkways (non-overlapping, strictly clear of 300m track)
+    # 5. Terraced Campus Shop / History Hall (South 1F terrace + V-stairs, North 2F shop strip)
+    _build_terraced_shop_hall(mats, col_dorm)
+
+    # 6. Central Dormitory Column: 3 Red-Brick Student Dorms (5F, 4F, 4F) + 1 Cream 4F Building C4
+    for spec in nc["dorms_cn"]:
+        dx1, dy1, dx2, dy2 = config.bbox_px_to_m(*spec["px"])
+        dx2 = min(dx2, -12.0)
+        _, tank_idx = _build_flat_dorm_bar(
+            spec["name"], dx1, dy1, dx2, dy2,
+            floors=spec["floors"], floor_h=3.45,
+            style=spec["style"], roof_type=spec["roof"], blue_shed=spec["blue_shed"],
+            mats=mats, props=props, col=col_dorm, tank_idx=tank_idx,
+        )
+
+    # 7. Campus Internal Roads (non-overlapping, strictly clear of 300m track; Central Avenue runs into Dexin North Portal!)
     bm_rd = bmesh.new()
     z_p = config.ELEV["plaza"]
-    # Central N-S spine boulevard between dorms & NE halls (x: -11.5..+2.0, y: 162..452)
-    ac._add_bm_box(bm_rd, (-4.75, 307.0, z_p - 0.03), (13.5, 290.0, 0.06), 0)
-    # West N-S dorm service road strictly north of running track (x: -95.25..-82.75, y: 292..452)
-    ac._add_bm_box(bm_rd, (-89.0, 372.0, z_p - 0.03), (12.5, 160.0, 0.06), 0)
-    # E-W cross avenue strictly east of track fence (x: -82.0..+75.0, y: 204.2..210.5), split cleanly around N-S spine
+    # Central N-S Avenue between detached Zhili & Zhixing running directly into Dexin North Portal (y: 115..162)
+    ac._add_bm_box(bm_rd, (0.0, 138.5, z_p - 0.03), (26.0, 47.0, 0.06), 0)
+    # Central N-S spine boulevard between Central Dorms & NE Canteens/Halls (x: -11.5..+2.0, y: 162..450)
+    ac._add_bm_box(bm_rd, (-4.75, 306.0, z_p - 0.03), (13.5, 288.0, 0.06), 0)
+    # E-W cross avenue strictly east of track fence (x: -82.0..+75.0, y: 204.2..210.5), split around N-S spine
     ac._add_bm_box(bm_rd, (-46.75, 207.35, z_p - 0.03), (70.5, 6.3, 0.06), 0)
     ac._add_bm_box(bm_rd, (38.5, 207.35, z_p - 0.03), (73.0, 6.3, 0.06), 0)
-    # NE south paved plaza abutting central spine & cross avenue with zero overlap (x: 2.0..75.0, y: 162..204.2)
-    ac._add_bm_box(bm_rd, (38.5, 183.1, z_p - 0.03), (73.0, 42.2, 0.06), 0)
+    # West service lane alongside Central Dorms (strictly east of track/west wall: x: -82..-76, y: 210.5..380)
+    ac._add_bm_box(bm_rd, (-79.0, 295.25, z_p - 0.03), (6.0, 169.5, 0.06), 0)
     ac.finalize_bmesh("Campus_Internal_Roads", bm_rd, [mats["Mat_Concrete_Light"]], col_dorm)
 
-    # 8. Campus Perimeter Boundary Walls (West, North, East, and South flanking wings)
+    # 8. Exact Stepped Campus Perimeter Boundary Walls (white north/east walls matching drone #00/#16/#18/#30/#31)
     per = config.ZONES["perimeter"]
-    wx0, wx1, wy0, wy1 = per["x_min"], per["x_max"], per["y_min"], per["y_max"]
+    wx0, wx1, wy0 = per["x_min"], per["x_max"], per["y_min"]
+    yn_w, yn_c, yn_e = per["y_max_west"], per["y_max_center"], per["y_max_east"]
+    xs_w, xs_e = per["x_step_west"], per["x_step_east"]
     wh = per["wall_h"]
     bm_w = bmesh.new()
-    # West wall
-    ac._add_bm_box(bm_w, (wx0, 0.5 * (wy0 + wy1), 0.55), (0.42, wy1 - wy0, 1.10), 0)
-    ac._add_bm_box(bm_w, (wx0, 0.5 * (wy0 + wy1), wh - 0.15), (0.12, wy1 - wy0, 0.12), 1)
-    # East divider wall (separating North Yonghe from Ciji High School)
-    ac._add_bm_box(bm_w, (wx1, 0.5 * (wy0 + wy1), 0.55), (0.42, wy1 - wy0, 1.10), 0)
-    ac._add_bm_box(bm_w, (wx1, 0.5 * (wy0 + wy1), wh - 0.15), (0.12, wy1 - wy0, 0.12), 1)
-    # North boundary wall
-    ac._add_bm_box(bm_w, (0.5 * (wx0 + wx1), wy1, wh * 0.5), (wx1 - wx0, 0.45, wh), 0)
-    # South boundary walls flanking Main Gate (x: -178..-23.5 and +23.5..+78.5)
+
+    # West boundary wall (y: -2.5..293.0)
+    ac._add_bm_box(bm_w, (wx0, 0.5 * (wy0 + yn_w), wh * 0.5), (0.38, yn_w - wy0, wh), 2)
+    # East divider wall (separating Yonghe from neighbor school, split around East Side Gate y=285..293)
+    ac._add_bm_box(bm_w, (wx1, 0.5 * (wy0 + 285.0), wh * 0.5), (0.38, 285.0 - wy0, wh), 2)
+    ac._add_bm_box(bm_w, (wx1, 0.5 * (293.0 + yn_e), wh * 0.5), (0.38, yn_e - 293.0, wh), 2)
+
+    # Exact Stepped White North Boundary Wall (zero phantom NW/far-north off-campus blocks inside!)
+    # Seg 1: E-W directly north of Sports Track (Y=293, X=-178..-84)
+    ac._add_bm_box(bm_w, (0.5 * (wx0 + xs_w), yn_w, wh * 0.5), (xs_w - wx0, 0.42, wh), 2)
+    # Seg 2: N-S stepping North along west edge of Central Dorms (X=-84, Y=293..381)
+    ac._add_bm_box(bm_w, (xs_w, 0.5 * (yn_w + yn_c), wh * 0.5), (0.42, yn_c - yn_w, wh), 2)
+    # Seg 3: E-W directly north of Building C4 (Y=381, X=-84..0)
+    ac._add_bm_box(bm_w, (0.5 * (xs_w + xs_e), yn_c, wh * 0.5), (xs_e - xs_w, 0.42, wh), 2)
+    # Seg 4: N-S stepping North along west edge of Mini Pitch & NE5 (X=0, Y=381..452)
+    ac._add_bm_box(bm_w, (xs_e, 0.5 * (yn_c + yn_e), wh * 0.5), (0.42, yn_e - yn_c, wh), 2)
+    # Seg 5: E-W directly behind NE5 East Dorm North (Y=452, X=0..78.5)
+    ac._add_bm_box(bm_w, (0.5 * (xs_e + wx1), yn_e, wh * 0.5), (wx1 - xs_e, 0.42, wh), 2)
+
+    # Low curved red-brick + iron south boundary walls flanking Main Gate (drone #00/#27)
     for sx0, sx1 in ((wx0, -23.5), (23.5, wx1)):
         ac._add_bm_box(bm_w, (0.5 * (sx0 + sx1), wy0, 0.55), (sx1 - sx0, 0.42, 1.10), 0)
         ac._add_bm_box(bm_w, (0.5 * (sx0 + sx1), wy0, wh - 0.15), (sx1 - sx0, 0.12, 0.12), 1)
-    # Periodic brick piers along east & west walls
-    for py in range(int(wy0), int(wy1) + 1, 14):
-        ac._add_bm_box(bm_w, (wx0, float(py), wh * 0.52), (0.65, 0.65, wh + 0.15), 0)
-        ac._add_bm_box(bm_w, (wx1, float(py), wh * 0.52), (0.65, 0.65, wh + 0.15), 0)
-    ac.finalize_bmesh("Campus_Perimeter_Walls", bm_w, [mats["Mat_RedBrick_Tile"], mats["Mat_Black_Iron"]], col_dorm)
 
-    # 9. Boulevard & East Boundary Camphor Trees
+    ac.finalize_bmesh(
+        "Campus_Perimeter_Walls",
+        bm_w,
+        [mats["Mat_RedBrick_Tile"], mats["Mat_Black_Iron"], mats["Mat_Cream_Facade"]],
+        col_dorm,
+    )
+
+    # 9. Boulevard & Boundary Camphor Trees (strictly clear of Shop_History_Hall, Dorms & Central N-S Avenue!)
     rng = random.Random(505)
     t_idx = 0
-    for ty in range(215, 445, 16):
-        for tx in (0.5, wx1 - 3.5):
+    for ty in range(215, 375, 14):
+        for tx in (4.5, wx1 - 3.2):
             t_idx += 1
-            sc = rng.uniform(0.95, 1.22)
+            sc = rng.uniform(0.95, 1.25)
             ac.place_instance(trees["camphor"], f"Tree_Living_{t_idx:02d}", (tx, float(ty), 0.02), col_dorm, scale=(sc, sc, sc), rot_z=rng.uniform(0, 6.28))
+    # West-side boulevard trees tucked cleanly in the open courtyard gaps between buildings (zero roof clipping!)
+    for ty_gap in (207.0, 246.5, 279.5, 317.5, 353.0):
+        t_idx += 1
+        sc = rng.uniform(0.92, 1.18)
+        ac.place_instance(trees["camphor"], f"Tree_Living_{t_idx:02d}", (-14.5, ty_gap, 0.02), col_dorm, scale=(sc, sc, sc), rot_z=rng.uniform(0, 6.28))
 
     return col_ne, col_dorm

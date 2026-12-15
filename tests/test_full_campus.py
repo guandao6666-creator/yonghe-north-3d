@@ -37,10 +37,11 @@ def run_tests():
     assert bpy.context.scene.render.engine == "CYCLES"
     assert bpy.context.scene.cycles.device == "GPU"
 
-    # Verify all 6 cameras rendered non-empty PNGs
+    # Verify all 8 cameras rendered non-empty PNGs
     cam_names = [
         "Cam_01_Aerial_South", "Cam_02_Main_Gate", "Cam_03_Dexin_Plaza",
         "Cam_04_Teaching_Wings", "Cam_05_Sports_Track", "Cam_06_Top_Orthographic",
+        "Cam_07_Dexin_North", "Cam_08_NE_Canteens_Dorms",
     ]
     for cname in cam_names:
         assert cname in bpy.data.objects, f"Missing camera: {cname}"
@@ -48,7 +49,7 @@ def run_tests():
         assert os.path.isfile(png), f"Missing render output: {png}"
         assert os.path.getsize(png) > 30_000, f"Render looks blank/too small ({os.path.getsize(png)} B): {png}"
 
-    print(f"PASS test_full_campus (blend={size_mb:.2f} MB, 6 renders verified)")
+    print(f"PASS test_full_campus (blend={size_mb:.2f} MB, 8 renders verified)")
 
 
 if __name__ == "__main__":

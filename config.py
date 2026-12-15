@@ -1,7 +1,8 @@
 """Master sub-meter coordinate blueprint, fonts, elevations, and signage config
 for 固始县永和高级中学（北永和 / 本部）in Blender 5.3.1.
 
-Calibrated to Esri World Imagery z=18 (0.5053 m/px) + 12 real campus photos.
+Calibrated to Esri World Imagery z=18 (0.5053 m/px) + 12 campus photos
++ 4m10s full-campus aerial drone video (share_1523da89541910cbef4de66c5f9b7d77.mp4).
 Origin (0, 0, 0) = Main South Gate center (pixel 442, 1024).
 +X = East, +Y = North (into campus), +Z = Up.
 """
@@ -51,15 +52,16 @@ ELEV = {
     "marking": 0.078,
 }
 
+# 100% verified from aerial drone footage gold facade plaques
 BUILDING_NAMES = {
     "center": "德馨楼",
     "w1": "慧馨楼",
     "e1": "智馨楼",
-    "w2": "永馨楼",
-    "e2": "致馨楼",
+    "w2": "和馨楼",
+    "e2": "永馨楼",
     "w3": "知理楼",
     "e3": "知行楼",
-    "ne2": "和馨楼",
+    "north_canteen": "日上餐饮",
 }
 
 SIGNAGE_TEXT = {
@@ -68,21 +70,29 @@ SIGNAGE_TEXT = {
     "plaza_motto": "永怀梦想  和衷共济",
     "dexin_slogan_top": "走精品教育之路",
     "dexin_slogan_bottom": "创百年永和名校",
+    "road_yield": "礼让行人",
+    "sw_study_room": "AI 智能自习室",
+    "shop_fascia": "照相 复印 礼品 理发  校史荣誉室",
+    "north_canteen": "日上餐饮",
 }
 
-# Shadow-corrected z=18 pixel coordinates & architectural parameters
+# Ground-truthed z=18 pixel coordinates & architectural parameters
 ZONES = {
     "perimeter": {
         "x_min": -178.0,
         "x_max": 78.5,
         "y_min": -2.5,
-        "y_max": 480.0,
+        "y_max_west": 293.0,      # White wall directly north of sports track
+        "y_max_center": 381.0,    # North edge of Building C4 (flush with NE3)
+        "y_max_east": 452.0,      # North edge behind NE5 East Dorm North
+        "x_step_west": -84.0,     # Wall stepping N along west side of Central Dorms
+        "x_step_east": 0.0,       # Wall stepping N along west edge of Mini Pitch / NE5
         "wall_h": 2.4,
     },
     "south_road": {
         "x_min": -320.0,
         "x_max": 240.0,
-        "y_min": -38.0,
+        "y_min": -40.0,
         "y_max": -10.0,
     },
     "gate": {
@@ -106,47 +116,52 @@ ZONES = {
         "glass_link_w": 5.5,
         "wing_floor_h": 3.80,
         "wing_floors": 5,
-        # Row 1: 慧馨楼 (W) & 智馨楼 (E)
+        # Row 1: 慧馨楼 (W) & 智馨楼 (E) — turn N into 5F return wings enclosing Flag Plaza
         "w1": (-74.5, 64.5, -19.0, 80.5),
         "e1": (19.0, 64.5, 74.5, 80.5),
-        # Row 2: 永馨楼 (W) & 致馨楼 (E)
+        # Row 2: 和馨楼 (W) & 永馨楼 (E) — joined to Row 1 via N-S return wings & Dexin via glass links
         "w2": (-74.5, 105.5, -19.0, 120.5),
         "e2": (19.0, 105.5, 74.5, 120.5),
-        # Row 3: 知理楼 (W) & 知行楼 (E)
+        # Row 3: 知理楼 (W) & 知行楼 (E) — COMPLETELY FREESTANDING DETACHED WINGS flanking Central Avenue
         "w3": (-74.5, 145.5, -15.5, 160.5),
         "e3": (15.5, 145.5, 74.5, 160.5),
     },
     "sports_west": {
-        "track_px": (110, 462, 252, 736),
-        "infield_px": (136, 526, 228, 666),
+        "track_px": (110, 462, 252, 720),
+        "infield_px": (136, 520, 228, 660),
         "rostrum_px": (82, 570, 108, 615),
-        "sw_plaza_px": (88, 742, 266, 898),
-        "sw_hall_px": (100, 944, 276, 998),
+        # 3 distinct E-W bands of outdoor courts (North -> South)
+        "sw_courts_volleyball_px": (88, 725, 266, 775),
+        "sw_courts_painted_px": (88, 780, 266, 840),
+        "sw_courts_concrete_px": (88, 840, 266, 905),
+        "sw_plaza_px": (88, 725, 266, 905),
+        # 3F SW Building + Kindergarten playground yard + concrete parking yard west of West Heart Pond
+        "sw_hall_px": (92, 912, 276, 986),
+        "sw_kindergarten_px": (92, 986, 260, 1020),
+        "sw_parking_px": (276, 934, 314, 1018),
     },
     "ne_halls": {
-        "ne1_canteen_px": (454, 496, 560, 598),
-        "ne2_hexin_px": (444, 344, 554, 452),
-        "ne3_south_bar_px": (408, 286, 550, 326),
-        "ne4_green_court_px": (404, 198, 546, 280),
-        "ne5_north_bar_px": (402, 142, 542, 184),
+        "parking_lot_px": (424, 608, 566, 685),
+        "carport_px": (526, 612, 546, 665),
+        "ne1_south_canteen_px": (450, 496, 562, 602),
+        "ne_middle_annex_px": (452, 462, 548, 490),
+        "ne_east_gate_px": (550, 450, 570, 464),
+        "ne2_north_canteen_px": (444, 338, 558, 450),
+        "ne3_east_dorm_south_px": (408, 278, 555, 326),
+        "ne4_mini_pitch_px": (406, 196, 550, 270),
+        "ne5_east_dorm_north_px": (402, 138, 546, 184),
     },
-    # 7 Central-North dorm bars (shadow-corrected roof boxes, south -> north)
-    "dorms_cn": [
-        (274, 570, 404, 604),
-        (270, 502, 404, 534),
-        (264, 424, 402, 456),
-        (258, 350, 398, 384),
-        (252, 286, 396, 316),
-        (246, 224, 392, 254),
-        (238, 162, 388, 194),
-    ],
-    # 5 Far-NW dorm bars (north of track, south -> north)
-    "dorms_nw": [
-        (76, 424, 228, 452),
-        (74, 362, 222, 392),
-        (72, 298, 218, 328),
-        (70, 234, 214, 264),
-        (68, 170, 210, 200),
-    ],
-    "north_perimeter_bar_px": (68, 82, 550, 128),
+    # North-Central column (West of Central N-S Avenue, South -> North)
+    "north_center": {
+        # Terraced Campus Shop / History Hall (South 1F terrace + V-stairs, North 2F shop strip)
+        "shop_hall_terrace_px": (270, 570, 404, 606),
+        "shop_hall_north_px": (270, 544, 404, 570),
+        # 3 red-brick student dorms (5F, 4F, 4F) + 1 cream 4F institutional building
+        "dorms_cn": [
+            {"name": "Dorm_CN_1", "px": (265, 494, 404, 534), "floors": 5, "style": "brick", "roof": "tar", "blue_shed": False},
+            {"name": "Dorm_CN_2", "px": (260, 416, 400, 456), "floors": 4, "style": "brick", "roof": "concrete", "blue_shed": False},
+            {"name": "Dorm_CN_3", "px": (254, 346, 398, 384), "floors": 4, "style": "brick", "roof": "tar", "blue_shed": True},
+            {"name": "Building_C4", "px": (250, 282, 394, 316), "floors": 4, "style": "cream", "roof": "tar", "blue_shed": True},
+        ],
+    },
 }

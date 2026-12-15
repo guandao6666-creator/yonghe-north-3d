@@ -1,5 +1,8 @@
-"""Zone 3: West 300m Oval Running Track with 100m Sprint Chute, Green Turf Soccer Pitch,
-West Rostrum (主席台), Black Wrought-Iron Perimeter Fence, SW Court Plaza & SW Frontage Building."""
+"""Zone 3: West 300m Oval Running Track (8-lane West straight with N & S sprint chutes,
+unmarked solid green grass infield, North D-zone volleyball court & shot-put circles),
+Full-Length West Bleachers & Covered Rostrum (主席台), 3-Band Multi-Sport Courts (5 bare
+concrete + 5 turquoise/terracotta painted basketball + 6 fenced volleyball/badminton courts),
+3F SW Frontage Building (AI 智能自习室), Kindergarten Yard & Pond-Side Parking Yard."""
 import math
 import random
 import bpy
@@ -11,11 +14,9 @@ import assets_common as ac
 def _stadium_loop(cx: float, cy: float, half_straight: float, radius: float, n_arc: int = 24) -> list[tuple[float, float]]:
     """Return 2D CCW stadium-oval perimeter points (N-S oriented)."""
     pts: list[tuple[float, float]] = []
-    # Top (North) semicircle: angle 0 -> pi
     for i in range(n_arc + 1):
         a = math.pi * i / n_arc
         pts.append((cx + radius * math.cos(a), cy + half_straight + radius * math.sin(a)))
-    # Bottom (South) semicircle: angle pi -> 2*pi
     for i in range(n_arc + 1):
         a = math.pi + math.pi * i / n_arc
         pts.append((cx + radius * math.cos(a), cy - half_straight + radius * math.sin(a)))
@@ -47,30 +48,52 @@ def _add_ring_ribbon(
             f.material_index = mat_idx
 
 
+def _add_circle_ring(bm: bmesh.types.BMesh, cx: float, cy: float, r: float, lw: float, z0: float, z1: float, mat_idx: int) -> None:
+    c_out = [(cx + (r + lw * 0.5) * math.cos(2 * math.pi * i / 20), cy + (r + lw * 0.5) * math.sin(2 * math.pi * i / 20)) for i in range(20)]
+    c_in = [(cx + (r - lw * 0.5) * math.cos(2 * math.pi * i / 20), cy + (r - lw * 0.5) * math.sin(2 * math.pi * i / 20)) for i in range(20)]
+    _add_ring_ribbon(bm, c_out, c_in, z0, z1, mat_idx)
+
+
 def _build_running_track(mats: dict, col: bpy.types.Collection) -> tuple[float, float, float, float]:
-    """Build 300m red rubber track, west 100m sprint chute, white lane lines, turf infield & goals."""
+    """Build 300m crimson rubber track with 8-lane west straightaway (N & S sprint chutes),
+    unmarked solid green grass infield, and North/South red D-zones with volleyball court
+    and shot-put circles (drone #16/#30/#31)."""
     sw = config.ZONES["sports_west"]
     tx1, ty1, tx2, ty2 = config.bbox_px_to_m(*sw["track_px"])
     cx = 0.5 * (tx1 + tx2)
     cy = 0.5 * (ty1 + ty2)
-    r_out = 0.5 * (tx2 - tx1)       # ~35.9 m
-    r_in = r_out - 9.8              # ~26.1 m (8 lanes * 1.22 m)
-    half_str = max(10.0, 0.5 * (ty2 - ty1) - r_out)  # ~33.3 m -> straightaway ~66.6 m
+    r_out = 0.5 * (tx2 - tx1)       # ~35.8 m
+    r_in = r_out - 8.4              # ~27.4 m (6 main oval lanes; west straight widens to 8 lanes)
+    half_str = max(10.0, 0.5 * (ty2 - ty1) - r_out)
 
     z_track = config.ELEV["track"]
     z_mark = config.ELEV["marking"]
 
-    # 1. Track_Surface: red rubber stadium oval + west 100m straight sprint chute
+    # 1. Track_Surface: red rubber stadium oval + 8-lane west straightaway with BOTH North & South sprint chutes
     bm_t = bmesh.new()
     outer_pts = _stadium_loop(cx, cy, half_str, r_out, n_arc=28)
     inner_pts = _stadium_loop(cx, cy, half_str, r_in, n_arc=28)
     _add_ring_ribbon(bm_t, outer_pts, inner_pts, z_track - 0.04, z_track, 0)
-    # West 100m sprint chute extending south past the SW curve (visible on satellite)
-    chute_w = 9.8
-    ac._add_bm_box(bm_t, (cx - r_out + chute_w * 0.5, cy - half_str - r_out * 0.52, z_track - 0.02), (chute_w, r_out * 1.04, 0.04), 0)
+    # 8-lane west sprint chute strip extending BOTH north and south to tangent corners (drone #16/#31)
+    chute_w = 10.2
+    chute_len = (half_str + r_out * 0.96) * 2.0
+    ac._add_bm_box(bm_t, (cx - r_out + chute_w * 0.5 - 1.2, cy, z_track - 0.02), (chute_w, chute_len, 0.04), 0)
+
+    # Red rubber D-zone aprons inside north & south semicircles (drone #16/#31)
+    n_arc_d = 24
+    for sign in (1.0, -1.0):
+        d_pts = []
+        for i in range(n_arc_d + 1):
+            a = (0.0 if sign > 0 else math.pi) + math.pi * i / n_arc_d
+            d_pts.append((cx + (r_in - 0.42) * math.cos(a), cy + sign * half_str + (r_in - 0.42) * math.sin(a)))
+        dv = [bm_t.verts.new((px, py, z_track - 0.004)) for px, py in d_pts]
+        fd = bm_t.faces.new(dv)
+        fd.material_index = 0
+        bmesh.ops.triangulate(bm_t, faces=[fd])
+
     ac.finalize_bmesh("Track_Surface", bm_t, [mats["Mat_Track_Rubber"]], col)
 
-    # Raised white concrete inner & outer drainage curbs (separate object so Track_Surface Z is exact)
+    # Raised white concrete inner & outer drainage curbs
     bm_c = bmesh.new()
     curb_in_pts = _stadium_loop(cx, cy, half_str, r_in - 0.35, n_arc=28)
     _add_ring_ribbon(bm_c, inner_pts, curb_in_pts, z_track - 0.03, z_track + 0.035, 0)
@@ -78,103 +101,135 @@ def _build_running_track(mats: dict, col: bpy.types.Collection) -> tuple[float, 
     _add_ring_ribbon(bm_c, curb_out_pts, outer_pts, z_track - 0.03, z_track + 0.035, 0)
     ac.finalize_bmesh("Track_Curbs", bm_c, [mats["Mat_Concrete_Light"]], col)
 
-    # 2. Track_Lanes: 7 crisp white lane divider lines strictly above z_track (zero Z-fighting, clean tangent chute)
+    # 2. Track_Lanes: crisp white lane lines + North/South sprint chutes + North D-zone volleyball court & shot-put circles
     bm_l = bmesh.new()
-    n_lanes = 8
+    n_lanes = 6
     lane_w = (r_out - r_in) / n_lanes
     for k in range(1, n_lanes):
         rk = r_in + k * lane_w
         p_out = _stadium_loop(cx, cy, half_str, rk + 0.045, n_arc=28)
         p_in = _stadium_loop(cx, cy, half_str, rk - 0.045, n_arc=28)
         _add_ring_ribbon(bm_l, p_out, p_in, z_mark, z_mark + 0.008, 0)
-        # Only extend the outer 3 sprint-chute lines strictly south of the curve tangent without criss-crossing inner curves
-        if k >= n_lanes - 3:
-            lx = cx - rk
-            dy_curve = math.sqrt(max(0.0, r_out * r_out - rk * rk))
-            y_start = cy - half_str - dy_curve - 0.4
-            y_end = cy - half_str - r_out * 1.02
-            if y_start > y_end + 1.0:
-                ac._add_bm_box(bm_l, (lx, 0.5 * (y_start + y_end), z_mark + 0.004), (0.09, y_start - y_end, 0.008), 0)
-    ac.finalize_bmesh("Track_Lanes", bm_l, [mats["Mat_White_Sign"]], col)
 
-    # 3. Track_Infield_Turf: green striped turf + white football field markings + 2 goals
-    bm_g = bmesh.new()
-    turf_pts = _stadium_loop(cx, cy, half_str, r_in - 0.38, n_arc=28)
-    t_verts = [bm_g.verts.new((px, py, z_track - 0.005)) for px, py in turf_pts]
-    f_t = bm_g.faces.new(t_verts)
-    f_t.material_index = 0
-    bmesh.ops.triangulate(bm_g, faces=[f_t])
+    # Extra 2 outer sprint lanes on west straightaway + clean tangent N & S chute extensions
+    for extra in (1, 2):
+        lx = cx - r_out - extra * 0.65
+        ac._add_bm_box(bm_l, (lx, cy, z_mark + 0.004), (0.09, chute_len * 0.96, 0.008), 0)
+    for k in range(n_lanes - 2, n_lanes):
+        rk = r_in + k * lane_w
+        lx = cx - rk
+        dy_curve = math.sqrt(max(0.0, r_out * r_out - rk * rk))
+        for sign in (-1.0, 1.0):
+            y_a = cy + sign * (half_str + dy_curve + 0.4)
+            y_b = cy + sign * (half_str + r_out * 0.94)
+            if abs(y_b - y_a) > 1.0:
+                ac._add_bm_box(bm_l, (lx, 0.5 * (y_a + y_b), z_mark + 0.004), (0.09, abs(y_b - y_a), 0.008), 0)
 
-    # Soccer pitch white lines (44m x 72m)
-    pw, pl = 44.0, 72.0
-    lw = 0.14
+    # North Red D-zone: White-lined Volleyball Court (18m x 9m) + net + 2 shot-put circles (drone #16/#31)
+    vc_y = cy + half_str + r_in * 0.44
+    vw, vd = 18.0, 9.0
     zl = z_mark + 0.004
-    ac._add_bm_box(bm_g, (cx, cy + pl * 0.5, zl), (pw, lw, 0.01), 1)
-    ac._add_bm_box(bm_g, (cx, cy - pl * 0.5, zl), (pw, lw, 0.01), 1)
-    ac._add_bm_box(bm_g, (cx - pw * 0.5, cy, zl), (lw, pl, 0.01), 1)
-    ac._add_bm_box(bm_g, (cx + pw * 0.5, cy, zl), (lw, pl, 0.01), 1)
-    ac._add_bm_box(bm_g, (cx, cy, zl), (pw, lw, 0.01), 1)  # halfway line
-    # Center circle
-    c_out = [(cx + 6.5 * math.cos(2 * math.pi * i / 28), cy + 6.5 * math.sin(2 * math.pi * i / 28)) for i in range(28)]
-    c_in = [(cx + 6.35 * math.cos(2 * math.pi * i / 28), cy + 6.35 * math.sin(2 * math.pi * i / 28)) for i in range(28)]
-    _add_ring_ribbon(bm_g, c_out, c_in, z_mark, z_mark + 0.01, 1)
-    # Penalty boxes & soccer goals (N and S ends)
-    for sign in (-1.0, 1.0):
-        ey = cy + sign * (pl * 0.5)
-        ac._add_bm_box(bm_g, (cx, ey - sign * 11.0, zl), (24.0, lw, 0.01), 1)
-        ac._add_bm_box(bm_g, (cx - 12.0, ey - sign * 5.5, zl), (lw, 11.0, 0.01), 1)
-        ac._add_bm_box(bm_g, (cx + 12.0, ey - sign * 5.5, zl), (lw, 11.0, 0.01), 1)
-        # Tubular white steel soccer goalposts
-        gy = ey + sign * 0.4
-        ac._add_bm_cyl(bm_g, (cx - 3.66, gy, z_track + 1.22), 0.06, 0.06, 2.44, segments=8, mat_idx=2)
-        ac._add_bm_cyl(bm_g, (cx + 3.66, gy, z_track + 1.22), 0.06, 0.06, 2.44, segments=8, mat_idx=2)
-        ac._add_bm_box(bm_g, (cx, gy, z_track + 2.44), (7.44, 0.12, 0.12), 2)
-        ac._add_bm_box(bm_g, (cx - 3.66, gy + sign * 0.9, z_track + 1.22), (0.06, 1.8, 2.40), 2)
-        ac._add_bm_box(bm_g, (cx + 3.66, gy + sign * 0.9, z_track + 1.22), (0.06, 1.8, 2.40), 2)
+    ac._add_bm_box(bm_l, (cx, vc_y + vd * 0.5, zl), (vw, 0.12, 0.008), 0)
+    ac._add_bm_box(bm_l, (cx, vc_y - vd * 0.5, zl), (vw, 0.12, 0.008), 0)
+    ac._add_bm_box(bm_l, (cx - vw * 0.5, vc_y, zl + 0.002), (0.12, vd, 0.008), 0)
+    ac._add_bm_box(bm_l, (cx + vw * 0.5, vc_y, zl + 0.002), (0.12, vd, 0.008), 0)
+    ac._add_bm_box(bm_l, (cx, vc_y, zl + 0.002), (0.12, vd, 0.008), 0)
+    # Volleyball net posts & sleek open-wire net (thin white top/bottom tape + slender dark mesh bars)
+    ac._add_bm_cyl(bm_l, (cx, vc_y - vd * 0.5 - 0.5, z_track + 1.25), 0.05, 0.05, 2.5, segments=8, mat_idx=1)
+    ac._add_bm_cyl(bm_l, (cx, vc_y + vd * 0.5 + 0.5, z_track + 1.25), 0.05, 0.05, 2.5, segments=8, mat_idx=1)
+    ac._add_bm_box(bm_l, (cx, vc_y, z_track + 2.38), (0.04, vd + 0.8, 0.07), 0)  # white top tape
+    ac._add_bm_box(bm_l, (cx, vc_y, z_track + 1.50), (0.03, vd + 0.8, 0.04), 1)  # dark bottom cable
+    for k_m in range(7):
+        my_m = vc_y - vd * 0.45 + (vd * 0.90) * (k_m / 6.0)
+        ac._add_bm_box(bm_l, (cx, my_m, z_track + 1.94), (0.025, 0.025, 0.86), 1)
+    # Shot-put circles in North & South D-zones
+    for sign in (1.0, -1.0):
+        dy_sp = cy + sign * (half_str + r_in * 0.72)
+        _add_circle_ring(bm_l, cx - 10.5, dy_sp, 1.15, 0.12, z_mark, z_mark + 0.008, 0)
+        _add_circle_ring(bm_l, cx + 10.5, dy_sp, 1.15, 0.12, z_mark, z_mark + 0.008, 0)
 
-    ac.finalize_bmesh("Track_Infield_Turf", bm_g, [mats["Mat_Turf_Green"], mats["Mat_White_Sign"], mats["Mat_Stainless_Steel"]], col)
+    # South Red D-zone: jump/court boundary markings (drone #31)
+    sc_y = cy - half_str - r_in * 0.44
+    ac._add_bm_box(bm_l, (cx, sc_y + 4.2, zl), (16.0, 0.12, 0.008), 0)
+    ac._add_bm_box(bm_l, (cx, sc_y - 4.2, zl), (16.0, 0.12, 0.008), 0)
+    ac._add_bm_box(bm_l, (cx - 8.0, sc_y, zl + 0.002), (0.12, 8.4, 0.008), 0)
+    ac._add_bm_box(bm_l, (cx + 8.0, sc_y, zl + 0.002), (0.12, 8.4, 0.008), 0)
+
+    ac.finalize_bmesh("Track_Lanes", bm_l, [mats["Mat_White_Sign"], mats["Mat_Black_Iron"]], col)
+
+    # 3. Track_Infield_Turf: COMPLETELY UNMARKED solid green grass rectangle (NO soccer lines/goals, drone #16/#31)
+    bm_g = bmesh.new()
+    ac._add_bm_box(bm_g, (cx, cy, z_track - 0.004), ((r_in - 0.45) * 2.0, half_str * 2.0, 0.012), 0)
+    ac.finalize_bmesh("Track_Infield_Turf", bm_g, [mats["Mat_Turf_Green"]], col)
     return tx1, ty1, tx2, ty2
 
 
 def _build_rostrum_and_fence(tx1: float, ty1: float, tx2: float, ty2: float, mats: dict, trees: dict, col: bpy.types.Collection) -> None:
-    """Build West Rostrum (主席台) with terraced steps & canopy, plus black iron picket track fence."""
+    """Build full-length West 10-tier Concrete Bleachers + Central Red-Brick Covered Rostrum
+    (主席台), black wrought-iron track fence, and dense East tree screen (drone #16/#30/#31)."""
     cy = 0.5 * (ty1 + ty2)
-    # 1. West Concrete Bleacher Terrace & Rostrum (主席台)
+    bleacher_len = min(108.0, (ty2 - ty1) - 10.0)  # spans nearly the entire west straightaway
+
+    # 1. Full-Length West Concrete Bleachers (10 tiers) + Central Covered Red-Brick Rostrum (主席台)
     bm_r = bmesh.new()
-    rx_mid = tx1 - 6.5
-    # Long concrete apron along west straightaway
-    ac._add_bm_box(bm_r, (rx_mid, cy, 0.12), (11.5, ty2 - ty1, 0.24), 0)
-    # 5 stepped bleacher tiers flanking the central rostrum
-    for step in range(5):
-        sx = tx1 - 2.2 - step * 1.15
-        sh = 0.45 * (step + 1)
-        ac._add_bm_box(bm_r, (sx, cy, sh * 0.5), (1.15, 68.0, sh), 0)
-    # Central elevated Rostrum podium (24 m long) + red-brick backdrop wall + cantilevered white canopy
-    ac._add_bm_box(bm_r, (tx1 - 5.2, cy, 1.25), (7.2, 24.0, 2.50), 1)
-    ac._add_bm_box(bm_r, (tx1 - 8.4, cy, 3.65), (0.65, 24.0, 4.80), 1)
-    # Steel columns supporting cantilevered rostrum roof canopy
-    for dy in (-10.5, -3.5, 3.5, 10.5):
-        ac._add_bm_cyl(bm_r, (tx1 - 7.8, cy + dy, 4.4), 0.18, 0.18, 4.2, segments=10, mat_idx=2)
-    ac._add_bm_box(bm_r, (tx1 - 4.8, cy, 6.45), (8.6, 26.0, 0.42), 3, rot_euler=(0.0, math.radians(-5.0), 0.0))
-    # Stainless podium front railing
-    ac._add_bm_box(bm_r, (tx1 - 1.7, cy, 3.15), (0.08, 23.6, 0.08), 2)
-    ac._add_bm_box(bm_r, (tx1 - 1.7, cy, 2.85), (0.06, 23.6, 0.06), 2)
+    rx_mid = tx1 - 8.0
+    # Concrete base apron along west straightaway
+    ac._add_bm_box(bm_r, (rx_mid, cy, 0.12), (14.0, bleacher_len + 8.0, 0.24), 0)
+
+    # 10 stepped concrete bleacher tiers flanking central rostrum (North & South wings, ~41m each)
+    rostrum_len = 26.0
+    wing_len = (bleacher_len - rostrum_len) * 0.5
+    for sign in (-1.0, 1.0):
+        w_cy = cy + sign * (rostrum_len * 0.5 + wing_len * 0.5)
+        for step in range(10):
+            sx = tx1 - 3.2 - step * 0.92
+            sh = 0.42 * (step + 1)
+            ac._add_bm_box(bm_r, (sx, w_cy, sh * 0.5), (0.92, wing_len, sh), 0)
+        # Central concrete stair aisle cutting each bleacher wing
+        for step in range(10):
+            sx = tx1 - 3.2 - step * 0.92
+            sh = 0.42 * (step + 1) + 0.04
+            ac._add_bm_box(bm_r, (sx, w_cy, sh * 0.5), (0.94, 1.8, sh), 4)
+        # Back concrete safety wall along top tier
+        ac._add_bm_box(bm_r, (tx1 - 12.6, w_cy, 4.9), (0.42, wing_len, 1.4), 0)
+
+    # Lower 4 front seating tiers directly in front of the elevated central Rostrum (drone #16)
+    for step in range(4):
+        sx = tx1 - 3.2 - step * 0.90
+        sh = 0.42 * (step + 1)
+        ac._add_bm_box(bm_r, (sx, cy, sh * 0.5), (0.90, rostrum_len, sh), 0)
+
+    # Central elevated Red-Brick Covered Rostrum (主席台) with dark flat tar roof & column arcade
+    ac._add_bm_box(bm_r, (tx1 - 9.4, cy, 2.35), (6.8, rostrum_len, 4.70), 1)   # main red-brick podium core
+    ac._add_bm_box(bm_r, (tx1 - 12.5, cy, 4.65), (0.75, rostrum_len, 4.60), 1)  # rear brick backdrop
+    # Front column arcade supporting cantilevered dark flat roof
+    for dy in (-11.8, -7.2, -2.4, 2.4, 7.2, 11.8):
+        ac._add_bm_box(bm_r, (tx1 - 6.3, cy + dy, 5.10), (0.55, 0.55, 4.60), 1)
+    # Thick flat red-brick fascia + dark tar waterproof roof slab (drone #16/#31)
+    ac._add_bm_box(bm_r, (tx1 - 8.6, cy, 7.55), (9.2, rostrum_len + 1.4, 0.65), 1)
+    ac._add_bm_box(bm_r, (tx1 - 8.6, cy, 7.92), (8.6, rostrum_len + 0.8, 0.14), 5)
+    # Stainless podium front guardrail
+    ac._add_bm_box(bm_r, (tx1 - 6.0, cy, 5.25), (0.08, rostrum_len - 0.6, 0.08), 2)
+    ac._add_bm_box(bm_r, (tx1 - 6.0, cy, 4.95), (0.06, rostrum_len - 0.6, 0.06), 2)
+
     ac.finalize_bmesh(
         "Track_Rostrum",
         bm_r,
-        [mats["Mat_Concrete_Light"], mats["Mat_RedBrick_Tile"], mats["Mat_Stainless_Steel"], mats["Mat_Plaster_White"]],
+        [
+            mats["Mat_Concrete_Light"], mats["Mat_RedBrick_Tile"],
+            mats["Mat_Stainless_Steel"], mats["Mat_Plaster_White"],
+            mats["Mat_Concrete_Dark"], mats["Mat_Roof_Tar"],
+        ],
         col,
     )
 
-    # 2. Track_Fence: low 0.42m red-brick curb + 1.7m black wrought-iron picket fence (track.jpg)
+    # 2. Track_Fence: low 0.42m red-brick curb + 1.7m black wrought-iron picket fence
     bm_f = bmesh.new()
     fx_east = tx2 + 2.2
-    # East straight fence (y: ty1..ty2)
     flen = ty2 - ty1
     ac._add_bm_box(bm_f, (fx_east, cy, 0.21), (0.36, flen, 0.42), 0)
     ac._add_bm_box(bm_f, (fx_east, cy, 0.65), (0.07, flen, 0.07), 1)
     ac._add_bm_box(bm_f, (fx_east, cy, 2.02), (0.07, flen, 0.07), 1)
-    # Brick fence pillars every 8 m & vertical black iron pickets every 0.55 m
     y = ty1
     while y <= ty2:
         ac._add_bm_box(bm_f, (fx_east, y, 1.12), (0.48, 0.48, 2.24), 0)
@@ -183,8 +238,7 @@ def _build_rostrum_and_fence(tx1: float, ty1: float, tx2: float, ty2: float, mat
     while y < ty2:
         ac._add_bm_box(bm_f, (fx_east, y, 1.32), (0.04, 0.04, 1.55), 1)
         y += 0.65
-    # South fence segment separating track from SW plaza
-    fy_south = ty1 - 1.8
+    fy_south = ty1 - 1.6
     sw_len = tx2 - tx1 + 4.0
     ac._add_bm_box(bm_f, (0.5 * (tx1 + tx2), fy_south, 0.21), (sw_len, 0.36, 0.42), 0)
     ac._add_bm_box(bm_f, (0.5 * (tx1 + tx2), fy_south, 2.02), (sw_len, 0.07, 0.07), 1)
@@ -194,90 +248,170 @@ def _build_rostrum_and_fence(tx1: float, ty1: float, tx2: float, ty2: float, mat
         x += 0.85
     ac.finalize_bmesh("Track_Fence", bm_f, [mats["Mat_RedBrick_Tile"], mats["Mat_Black_Iron"]], col)
 
-    # 3. Mature deciduous camphor tree screen along east side of track (track.jpg)
+    # 3. Dense wall of tall mature broadleaf trees lining the entire east border of the track (drone #05/#16/#30/#31)
     rng = random.Random(303)
-    for i, ty in enumerate(range(int(ty1 + 6), int(ty2 - 4), 10), 1):
-        sc = rng.uniform(1.0, 1.32)
-        ac.place_instance(trees["camphor"], f"Tree_TrackScreen_{i:02d}", (fx_east + 5.2, float(ty), 0.02), col, scale=(sc, sc, sc), rot_z=rng.uniform(0, 6.28))
+    for i, ty in enumerate(range(int(ty1 + 4), int(ty2 - 2), 7), 1):
+        sc = rng.uniform(1.08, 1.42)
+        ac.place_instance(trees["camphor"], f"Tree_TrackScreen_{i:02d}", (fx_east + 4.8, float(ty), 0.02), col, scale=(sc, sc, sc), rot_z=rng.uniform(0, 6.28))
+
+
+def _add_basketball_court_ns(
+    bm: bmesh.types.BMesh,
+    cx: float,
+    cy: float,
+    cw: float,
+    cd: float,
+    z_p: float,
+    z_m: float,
+    painted: bool,
+) -> None:
+    """Add one N-S oriented basketball court (either bare concrete or vivid turquoise/terracotta silicon-PU)."""
+    # Materials: 0=Concrete_Light, 1=Court_Turquoise, 2=Court_Terracotta, 3=White_Sign, 4=Sign_Blue, 5=Black_Iron
+    if painted:
+        # Outer terracotta-red apron + inner vivid turquoise playing court + terracotta keys (drone #14/#28/#34)
+        ac._add_bm_box(bm, (cx, cy, z_p + 0.010), (cw + 1.8, cd + 2.0, 0.014), 2)
+        ac._add_bm_box(bm, (cx, cy, z_p + 0.016), (cw, cd, 0.012), 1)
+        for sign in (-1.0, 1.0):
+            ac._add_bm_box(bm, (cx, cy + sign * (cd * 0.5 - 2.6), z_p + 0.020), (4.4, 5.2, 0.010), 2)
+    # Crisp white perimeter, center line & center circle
+    ac._add_bm_box(bm, (cx, cy + cd * 0.5, z_m), (cw, 0.11, 0.008), 3)
+    ac._add_bm_box(bm, (cx, cy - cd * 0.5, z_m), (cw, 0.11, 0.008), 3)
+    ac._add_bm_box(bm, (cx - cw * 0.5, cy, z_m + 0.002), (0.11, cd, 0.008), 3)
+    ac._add_bm_box(bm, (cx + cw * 0.5, cy, z_m + 0.002), (0.11, cd, 0.008), 3)
+    ac._add_bm_box(bm, (cx, cy, z_m), (cw, 0.11, 0.008), 3)
+    _add_circle_ring(bm, cx, cy, 1.75, 0.10, z_m, z_m + 0.008, 3)
+    # Blue basketball hoop stanchions on North & South baselines (drone #14/#15)
+    for sign in (-1.0, 1.0):
+        by = cy + sign * (cd * 0.5 + 0.85)
+        ac._add_bm_box(bm, (cx, by, z_p + 1.55), (0.14, 0.14, 3.1), 4)
+        ac._add_bm_box(bm, (cx, by - sign * 0.75, z_p + 3.05), (1.75, 0.08, 1.05), 3)
 
 
 def _build_sw_plaza_and_hall(mats: dict, trees: dict, col: bpy.types.Collection) -> None:
-    """Build SW concrete court/assembly plaza and SW 4-5F frontage academic/comprehensive building."""
+    """Build 3-band outdoor multi-sport courts (5 concrete + 5 painted basketball + 6 fenced
+    volleyball/badminton courts), 3F SW Building (AI 智能自习室), Kindergarten Yard & Pond Parking Yard."""
     sw = config.ZONES["sports_west"]
     px1, py1, px2, py2 = config.bbox_px_to_m(*sw["sw_plaza_px"])
     hx1, hy1, hx2, hy2 = config.bbox_px_to_m(*sw["sw_hall_px"])
-    # Ensure clean separation between SW building north face and SW plaza south edge
     if hy2 > py1 - 1.5:
         py1 = hy2 + 2.0
 
-    # 1. SW Concrete Plaza + 4 Outdoor Basketball Courts
+    # 1. SW_Plaza: 3 Distinct E-W Bands (South -> North: 5 concrete BB, 5 painted BB, 6 fenced VB/Badminton)
     bm_p = bmesh.new()
     z_p = config.ELEV["plaza"]
     z_m = config.ELEV["marking"]
     pw, pd = px2 - px1, py2 - py1
     pcx, pcy = 0.5 * (px1 + px2), 0.5 * (py1 + py2)
+    # Base concrete slab spanning all 3 court bands
     ac._add_bm_box(bm_p, (pcx, pcy, z_p - 0.04), (pw, pd, 0.08), 0)
-    # 4 painted turquoise-and-white outdoor basketball courts arranged 2x2 in north half of SW plaza
-    for ix, ox in enumerate((-20.0, 18.0)):
-        for iy, oy in enumerate((-14.0, 16.0)):
-            ccx, ccy = pcx + ox, pcy + oy
-            cw, cd = 26.0, 14.0
-            ac._add_bm_box(bm_p, (ccx, ccy, z_p + 0.012), (cw, cd, 0.016), 1)
-            # White court perimeter & center line
-            ac._add_bm_box(bm_p, (ccx, ccy + cd * 0.5, z_m), (cw, 0.12, 0.01), 2)
-            ac._add_bm_box(bm_p, (ccx, ccy - cd * 0.5, z_m), (cw, 0.12, 0.01), 2)
-            ac._add_bm_box(bm_p, (ccx - cw * 0.5, ccy, z_m), (0.12, cd, 0.01), 2)
-            ac._add_bm_box(bm_p, (ccx + cw * 0.5, ccy, z_m), (0.12, cd, 0.01), 2)
-            ac._add_bm_box(bm_p, (ccx, ccy, z_m), (0.12, cd, 0.01), 2)
-            # Basketball hoops on west & east baselines
-            for side in (-1.0, 1.0):
-                bx = ccx + side * (cw * 0.5 + 0.9)
-                ac._add_bm_box(bm_p, (bx, ccy, z_p + 1.6), (0.14, 0.14, 3.2), 3)
-                ac._add_bm_box(bm_p, (bx - side * 0.85, ccy, z_p + 3.15), (0.08, 1.8, 1.05), 2)
+
+    # Band 1 (South): 5 bare grey concrete N-S basketball courts (drone #14/#15/#28/#34)
+    c1x1, c1y1, c1x2, c1y2 = config.bbox_px_to_m(*sw["sw_courts_concrete_px"])
+    c1y1 = max(c1y1, py1 + 1.0)
+    b1_cy = 0.5 * (c1y1 + c1y2)
+    b1_cd = min(25.5, (c1y2 - c1y1) - 3.5)
+    for i in range(5):
+        ccx = c1x1 + 9.0 + i * ((c1x2 - c1x1 - 18.0) / 4.0)
+        _add_basketball_court_ns(bm_p, ccx, b1_cy, 13.5, b1_cd, z_p, z_m, painted=False)
+
+    # Band 2 (Middle): 5 vivid turquoise-green & terracotta-red silicon-PU basketball courts (drone #14/#28/#34)
+    c2x1, c2y1, c2x2, c2y2 = config.bbox_px_to_m(*sw["sw_courts_painted_px"])
+    b2_cy = 0.5 * (c2y1 + c2y2)
+    b2_cd = min(25.0, (c2y2 - c2y1) - 3.5)
+    for i in range(5):
+        ccx = c2x1 + 9.0 + i * ((c2x2 - c2x1 - 18.0) / 4.0)
+        _add_basketball_court_ns(bm_p, ccx, b2_cy, 13.5, b2_cd, z_p, z_m, painted=True)
+
+    # Band 3 (North): 6 grey concrete volleyball/badminton courts enclosed by wire-mesh fence + west fitness bars (drone #14/#31)
+    c3x1, c3y1, c3x2, c3y2 = config.bbox_px_to_m(*sw["sw_courts_volleyball_px"])
+    c3y1 += 1.6  # crisp walkway clearance between Band-2 hoops and Band-3 perimeter fence
+    b3_cy = 0.5 * (c3y1 + c3y2)
+    vb_x0 = c3x1 + 11.0  # reserve far-west 10m for outdoor fitness bars
+    vb_w_tot = c3x2 - vb_x0 - 2.0
+    slot_w = vb_w_tot / 6.0
+    for i in range(6):
+        vcx = vb_x0 + (i + 0.5) * slot_w
+        vw_c, vd_c = min(slot_w - 2.4, 9.5), min((c3y2 - c3y1) - 4.8, 16.5)
+        ac._add_bm_box(bm_p, (vcx, b3_cy + vd_c * 0.5, z_m), (vw_c, 0.10, 0.008), 3)
+        ac._add_bm_box(bm_p, (vcx, b3_cy - vd_c * 0.5, z_m), (vw_c, 0.10, 0.008), 3)
+        ac._add_bm_box(bm_p, (vcx - vw_c * 0.5, b3_cy, z_m + 0.002), (0.10, vd_c, 0.008), 3)
+        ac._add_bm_box(bm_p, (vcx + vw_c * 0.5, b3_cy, z_m + 0.002), (0.10, vd_c, 0.008), 3)
+        ac._add_bm_box(bm_p, (vcx, b3_cy, z_m), (vw_c, 0.10, 0.008), 3)
+        # Sleek open-wire net: thin white top tape + slender dark mesh bars on posts (no opaque white wall!)
+        ac._add_bm_cyl(bm_p, (vcx - vw_c * 0.5 - 0.3, b3_cy, z_p + 1.15), 0.04, 0.04, 2.3, segments=6, mat_idx=5)
+        ac._add_bm_cyl(bm_p, (vcx + vw_c * 0.5 + 0.3, b3_cy, z_p + 1.15), 0.04, 0.04, 2.3, segments=6, mat_idx=5)
+        ac._add_bm_box(bm_p, (vcx, b3_cy, z_p + 2.22), (vw_c + 0.4, 0.035, 0.06), 3)
+        ac._add_bm_box(bm_p, (vcx, b3_cy, z_p + 1.48), (vw_c + 0.4, 0.025, 0.035), 5)
+        for k_m in range(6):
+            mx_m = vcx - vw_c * 0.45 + (vw_c * 0.90) * (k_m / 5.0)
+            ac._add_bm_box(bm_p, (mx_m, b3_cy, z_p + 1.85), (0.022, 0.022, 0.72), 5)
+    # Wire-mesh perimeter fence posts & top/mid rails around Band 3 volleyball courts
+    fh_f = 3.2
+    for fy_f in (c3y1 + 0.5, c3y2 - 0.5):
+        ac._add_bm_box(bm_p, (0.5 * (vb_x0 + c3x2), fy_f, z_p + fh_f), (c3x2 - vb_x0, 0.07, 0.07), 5)
+        ac._add_bm_box(bm_p, (0.5 * (vb_x0 + c3x2), fy_f, z_p + fh_f * 0.5), (c3x2 - vb_x0, 0.05, 0.05), 5)
+        for px_f in range(int(vb_x0), int(c3x2), 5):
+            ac._add_bm_box(bm_p, (float(px_f), fy_f, z_p + fh_f * 0.5), (0.07, 0.07, fh_f), 5)
+    # Outdoor fitness/horizontal bars on far west end of Band 3 (drone #14/#31)
+    for k in range(4):
+        fx = c3x1 + 2.5 + k * 2.0
+        ac._add_bm_cyl(bm_p, (fx, b3_cy - 4.0, z_p + 1.25), 0.04, 0.04, 2.5, segments=6, mat_idx=4)
+        ac._add_bm_cyl(bm_p, (fx, b3_cy - 1.5, z_p + 1.25), 0.04, 0.04, 2.5, segments=6, mat_idx=4)
+        ac._add_bm_box(bm_p, (fx, b3_cy - 2.75, z_p + 2.45), (0.06, 2.55, 0.06), 4)
+
     ac.finalize_bmesh(
         "SW_Plaza",
         bm_p,
-        [mats["Mat_Concrete_Light"], mats["Mat_Court_Turquoise"], mats["Mat_White_Sign"], mats["Mat_Black_Iron"]],
+        [
+            mats["Mat_Concrete_Light"], mats["Mat_Court_Turquoise"],
+            mats["Mat_Court_Terracotta"], mats["Mat_White_Sign"],
+            mats["Mat_Sign_Blue"], mats["Mat_Black_Iron"],
+        ],
         col,
     )
 
-    # 2. SW Frontage Building (88.9 x 27.3 m, 4F = 16.0 m + parapet = 17.2 m)
+    # 2. SW 3-Story Frontage Building (3F = 12.0 m + parapet = 13.2 m, drone #14/#15/#28/#33/#34)
     bm_h = bmesh.new()
     hw, hd = hx2 - hx1, hy2 - hy1
     hcx, hcy = 0.5 * (hx1 + hx2), 0.5 * (hy1 + hy2)
-    floors = 4
+    floors = 3
     fh = 4.0
-    total_h = floors * fh  # 16.0 m
+    total_h = floors * fh  # 12.0 m
 
-    # Dark granite base plinth + main 4F red-brick volume + light horizontal stringcourses
     ac._add_bm_box(bm_h, (hcx, hcy, 0.35), (hw + 0.2, hd + 0.2, 0.70), 1)
     ac._add_bm_box(bm_h, (hcx, hcy, 0.70 + (total_h - 0.70) * 0.5), (hw, hd, total_h - 0.70), 0)
-    # South grand stepped entrance portico
-    ac._add_bm_box(bm_h, (hcx, hy1 - 1.6, 0.20), (18.0, 3.2, 0.40), 5)
-    ac._add_bm_box(bm_h, (hcx, hy1 - 1.2, 4.15), (16.5, 2.8, 0.55), 5)
-    for px in (-7.2, -2.6, 2.6, 7.2):
-        ac._add_bm_box(bm_h, (hcx + px, hy1 - 2.1, 2.1), (0.75, 0.75, 3.8), 0)
 
-    # Regular recessed 3x2 grid windows on both South and North facades across 12 bays
-    n_bays = 12
+    # Renovated South face: white vertical pilasters + teal window frames + blue AI 智能自习室 fascia (drone #28/#33/#34)
+    n_bays = 14
     bay_w = (hw - 4.0) / n_bays
+    for b in range(n_bays + 1):
+        px = hx1 + 2.0 + b * bay_w
+        ac._add_bm_box(bm_h, (px, hy1 - 0.10, total_h * 0.5 + 0.3), (0.48, 0.22, total_h - 0.4), 7)
+    # Bright blue horizontal signboard fascia on South face ("AI 智能自习室")
+    ac._add_bm_box(bm_h, (hcx + 12.0, hy1 - 0.18, fh * 1.08), (22.0, 0.16, 1.35), 8)
+
     for fl in range(floors):
         zm = (fl + 0.55) * fh
-        # Subtle horizontal stone stringcourse
-        ac._add_bm_box(bm_h, (hcx, hcy, (fl + 1) * fh - 0.08), (hw + 0.24, hd + 0.24, 0.16), 5)
+        ac._add_bm_box(bm_h, (hcx, hcy, (fl + 1) * fh - 0.08), (hw + 0.22, hd + 0.22, 0.16), 5)
         for b in range(n_bays):
             bx = hx1 + 2.0 + (b + 0.5) * bay_w
-            ac._add_framed_window(bm_h, (bx, hy1 - 0.03, zm), min(bay_w * 0.62, 4.2), 2.15, "SOUTH", 2, 3, 4, cols=3, rows=2)
-            ac._add_framed_window(bm_h, (bx, hy2 + 0.03, zm), min(bay_w * 0.62, 4.2), 2.15, "NORTH", 2, 3, 4, cols=3, rows=2)
+            ac._add_framed_window(bm_h, (bx, hy1 - 0.03, zm), min(bay_w * 0.68, 4.0), 2.15, "SOUTH", 2, 3, 4, cols=3, rows=2)
+            ac._add_framed_window(bm_h, (bx, hy2 + 0.03, zm), min(bay_w * 0.64, 3.8), 2.10, "NORTH", 2, 3, 4, cols=3, rows=2)
+            # White outdoor AC condenser units seated cleanly on red-brick spandrel below window sill (drone #15)
+            if fl >= 1:
+                ac._add_bm_box(bm_h, (bx + bay_w * 0.28, hy2 + 0.24, fl * fh + 0.44), (0.82, 0.34, 0.54), 9)
 
-    # Flat light-grey roof + red-brick parapet + rooftop stair penthouses
+    # Light-grey flat concrete roof + red-brick parapet + 2 small stair housings (drone #14/#15/#28)
     ac._add_bm_box(bm_h, (hcx, hcy, total_h + 0.12), (hw - 0.6, hd - 0.6, 0.24), 6)
     for py_p in (hy1 + 0.22, hy2 - 0.22):
-        ac._add_bm_box(bm_h, (hcx, py_p, total_h + 0.60), (hw, 0.44, 1.20), 0)
-        ac._add_bm_box(bm_h, (hcx, py_p, total_h + 1.25), (hw + 0.12, 0.52, 0.12), 5)
+        ac._add_bm_box(bm_h, (hcx, py_p, total_h + 0.55), (hw, 0.44, 1.10), 0)
+        ac._add_bm_box(bm_h, (hcx, py_p, total_h + 1.15), (hw + 0.12, 0.52, 0.12), 5)
     for px_p in (hx1 + 0.22, hx2 - 0.22):
-        ac._add_bm_box(bm_h, (px_p, hcy, total_h + 0.60), (0.44, hd, 1.20), 0)
-        ac._add_bm_box(bm_h, (px_p, hcy, total_h + 1.25), (0.52, hd + 0.12, 0.12), 5)
+        ac._add_bm_box(bm_h, (px_p, hcy, total_h + 0.55), (0.44, hd, 1.10), 0)
+        ac._add_bm_box(bm_h, (px_p, hcy, total_h + 1.15), (0.52, hd + 0.12, 0.12), 5)
+    for sh_x in (hcx - hw * 0.26, hcx + hw * 0.26):
+        ac._add_bm_box(bm_h, (sh_x, hcy + hd * 0.22, total_h + 1.55), (6.5, 5.2, 2.9), 7)
+        ac._add_bm_box(bm_h, (sh_x, hcy + hd * 0.22, total_h + 3.06), (6.8, 5.5, 0.16), 6)
 
     ac.finalize_bmesh(
         "SW_Frontage_Building",
@@ -286,21 +420,67 @@ def _build_sw_plaza_and_hall(mats: dict, trees: dict, col: bpy.types.Collection)
             mats["Mat_RedBrick_Tile"], mats["Mat_Granite_Dark"],
             mats["Mat_Window_Frame"], mats["Mat_Glass_Teal"],
             mats["Mat_Interior_Dark"], mats["Mat_Concrete_Light"],
-            mats["Mat_Roof_Grey"],
+            mats["Mat_Roof_Grey"], mats["Mat_Plaster_White"],
+            mats["Mat_Sign_Blue"], mats["Mat_AC_White"],
         ],
         col,
     )
 
-    # South frontage lawn strip & ornamental trees
-    ac.create_box("SW_Frontage_Lawn", (hcx, hy1 - 5.5, config.ELEV["lawn"] - 0.05), (hw, 8.5, 0.10), mats["Mat_Lawn_Grass"], col)
-    rng = random.Random(305)
-    for i in range(7):
-        tx = hx1 + 7.0 + i * 12.5
-        ac.place_instance(trees["camphor"], f"Tree_SW_Front_{i+1:02d}", (tx, hy1 - 6.8, 0.02), col, scale=(1.05, 1.05, 1.05), rot_z=rng.uniform(0, 6.28))
+    # Raised 3D white text "AI 智能自习室" on SW Building south blue fascia (drone #28/#33)
+    ac.create_3d_text(
+        "SW_Building_Sign_AI",
+        config.SIGNAGE_TEXT["sw_study_room"],
+        "slogan",
+        size=0.82,
+        extrude=0.05,
+        location=(hcx + 12.0, hy1 - 0.30, fh * 1.08),
+        rotation_deg=(90.0, 0.0, 0.0),
+        mat=mats["Mat_White_Sign"],
+        col=col,
+    )
+
+    # 3. Kindergarten Activity Yard (green turf + red mini-track strip + colorful playground slides, drone #28/#33/#34)
+    kx1, ky1, kx2, ky2 = config.bbox_px_to_m(*sw["sw_kindergarten_px"])
+    ky2 = min(ky2, hy1 - 0.8)
+    if ky2 > ky1 + 3.0:
+        bm_k = bmesh.new()
+        kcx, kcy = 0.5 * (kx1 + kx2), 0.5 * (ky1 + ky2)
+        kw, kd = kx2 - kx1, ky2 - ky1
+        ac._add_bm_box(bm_k, (kcx, kcy, config.ELEV["lawn"] - 0.03), (kw, kd, 0.06), 0)
+        # Red mini-track strip running E-W inside kindergarten yard
+        ac._add_bm_box(bm_k, (kcx - 8.0, kcy, config.ELEV["track"] - 0.015), (kw * 0.58, 3.6, 0.03), 1)
+        # Colorful playground slide structure on east side of kindergarten yard
+        sx_sl = kcx + kw * 0.24
+        ac._add_bm_box(bm_k, (sx_sl, kcy, 1.45), (3.2, 3.2, 2.9), 2)
+        ac._add_bm_box(bm_k, (sx_sl, kcy, 3.15), (3.8, 3.8, 0.55), 3)
+        ac._add_bm_box(bm_k, (sx_sl - 2.6, kcy, 1.05), (3.2, 1.1, 0.22), 4, rot_euler=(0, math.radians(-30), 0))
+        ac.finalize_bmesh(
+            "SW_Kindergarten_Yard",
+            bm_k,
+            [
+                mats["Mat_Turf_Green"], mats["Mat_Track_Rubber"],
+                mats["Mat_Marking_Yellow"], mats["Mat_Bulletin_Red"], mats["Mat_Sign_Blue"],
+            ],
+            col,
+        )
+
+    # 4. Concrete car parking/access yard between SW Building and West Heart Pond (drone #00/#28/#33)
+    pkx1, pky1, pkx2, pky2 = config.bbox_px_to_m(*sw["sw_parking_px"])
+    pkx1 = max(pkx1, hx2 + 0.5)
+    pkx2 = min(pkx2, -65.5)
+    if pkx2 > pkx1 + 2.0:
+        ac.create_box(
+            "SW_Parking_Yard",
+            (0.5 * (pkx1 + pkx2), 0.5 * (pky1 + pky2), config.ELEV["plaza"] - 0.03),
+            (pkx2 - pkx1, pky2 - pky1, 0.06),
+            mats["Mat_Concrete_Light"],
+            col,
+        )
 
 
 def build_zone_sports_west(mats: dict, trees: dict, props: dict) -> bpy.types.Collection:
-    """Build Zone 3: 300m Track, Turf Pitch, Rostrum, Iron Fence, SW Plaza & SW Frontage Building."""
+    """Build Zone 3: 300m Track, Unmarked Turf, Full-Length Bleachers & Rostrum,
+    3-Band Multi-Sport Courts, 3F SW Building, Kindergarten Yard & Pond Parking Yard."""
     col = ac.get_or_create_collection("Z3_Sports_And_West")
     tx1, ty1, tx2, ty2 = _build_running_track(mats, col)
     _build_rostrum_and_fence(tx1, ty1, tx2, ty2, mats, trees, col)

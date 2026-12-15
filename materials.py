@@ -149,47 +149,47 @@ def _add_simple_pbr(
 
 
 def create_material_library() -> dict[str, bpy.types.Material]:
-    """Build and return the complete Cycles PBR material library."""
+    """Build and return the complete Cycles PBR material library (drone-calibrated)."""
     mats: dict[str, bpy.types.Material] = {}
 
-    # 1. Signature terracotta split-tile red brick (blossom.jpg / zhili.jpg)
+    # 1. Weathered terracotta-rose split-tile brick (calibrated to drone video)
     mats["Mat_RedBrick_Tile"] = _add_brick_shader(
         "Mat_RedBrick_Tile",
-        col1=(0.24, 0.036, 0.026, 1.0),
-        col2=(0.16, 0.024, 0.018, 1.0),
-        mortar=(0.06, 0.056, 0.055, 1.0),
+        col1=(0.20, 0.044, 0.036, 1.0),
+        col2=(0.135, 0.030, 0.026, 1.0),
+        mortar=(0.062, 0.058, 0.056, 1.0),
         scale=3.8,
         brick_w=0.48,
         row_h=0.14,
         mortar_size=0.018,
-        roughness=0.54,
+        roughness=0.58,
         bump_strength=0.25,
     )
-    # Slightly darker weathered brick for north dormitories
+    # Slightly darker weathered rose-brown brick for north dormitories & canteens
     mats["Mat_RedBrick_Dark"] = _add_brick_shader(
         "Mat_RedBrick_Dark",
-        col1=(0.16, 0.028, 0.022, 1.0),
-        col2=(0.11, 0.018, 0.015, 1.0),
-        mortar=(0.045, 0.043, 0.043, 1.0),
+        col1=(0.155, 0.036, 0.030, 1.0),
+        col2=(0.105, 0.025, 0.022, 1.0),
+        mortar=(0.048, 0.046, 0.046, 1.0),
         scale=3.8,
         brick_w=0.48,
         row_h=0.14,
         mortar_size=0.018,
-        roughness=0.60,
+        roughness=0.64,
         bump_strength=0.25,
     )
 
-    # 2. Stone cladding (Gate warm mid-grey dry-hung granite & Dark charcoal granite plinth)
+    # 2. Stone cladding & Cream institutional facades
     mats["Mat_Granite_Beige"] = _add_brick_shader(
         "Mat_Granite_Beige",
-        col1=(0.34, 0.32, 0.28, 1.0),
-        col2=(0.29, 0.27, 0.24, 1.0),
-        mortar=(0.14, 0.135, 0.13, 1.0),
+        col1=(0.36, 0.34, 0.30, 1.0),
+        col2=(0.30, 0.28, 0.25, 1.0),
+        mortar=(0.15, 0.145, 0.14, 1.0),
         scale=0.85,
         brick_w=1.2,
         row_h=0.65,
         mortar_size=0.012,
-        roughness=0.40,
+        roughness=0.42,
         bump_strength=0.14,
     )
     mats["Mat_Granite_Dark"] = _add_noise_pbr(
@@ -201,6 +201,22 @@ def create_material_library() -> dict[str, bpy.types.Material]:
         bump_strength=0.04,
         coat=0.45,
     )
+    mats["Mat_Cream_Facade"] = _add_noise_pbr(
+        "Mat_Cream_Facade",
+        base_col=(0.66, 0.64, 0.58, 1.0),
+        alt_col=(0.58, 0.56, 0.51, 1.0),
+        roughness=0.70,
+        noise_scale=6.0,
+        bump_strength=0.06,
+    )
+    mats["Mat_Terracotta_Rim"] = _add_noise_pbr(
+        "Mat_Terracotta_Rim",
+        base_col=(0.34, 0.095, 0.065, 1.0),
+        alt_col=(0.26, 0.070, 0.048, 1.0),
+        roughness=0.45,
+        noise_scale=14.0,
+        bump_strength=0.08,
+    )
 
     # 3. Metals & Signage
     mats["Mat_Gold_Sign"] = _add_simple_pbr(
@@ -209,12 +225,13 @@ def create_material_library() -> dict[str, bpy.types.Material]:
     mats["Mat_White_Sign"] = _add_simple_pbr(
         "Mat_White_Sign", (0.94, 0.94, 0.92, 1.0), roughness=0.25, metallic=0.15
     )
+    # Opaque matte off-white triangulated geodesic observatory dome (drone #03/#22)
     mats["Mat_Dome_Metal"] = _add_noise_pbr(
         "Mat_Dome_Metal",
-        base_col=(0.62, 0.66, 0.70, 1.0),
-        alt_col=(0.54, 0.58, 0.62, 1.0),
-        roughness=0.30,
-        metallic=0.84,
+        base_col=(0.76, 0.77, 0.78, 1.0),
+        alt_col=(0.68, 0.69, 0.71, 1.0),
+        roughness=0.38,
+        metallic=0.12,
         noise_scale=8.0,
         bump_strength=0.03,
     )
@@ -222,22 +239,40 @@ def create_material_library() -> dict[str, bpy.types.Material]:
         "Mat_Stainless_Steel", (0.76, 0.78, 0.80, 1.0), roughness=0.22, metallic=0.95
     )
     mats["Mat_Bronze_Lamp"] = _add_simple_pbr(
-        "Mat_Bronze_Lamp", (0.14, 0.095, 0.055, 1.0), roughness=0.36, metallic=0.85
+        "Mat_Bronze_Lamp", (0.76, 0.74, 0.68, 1.0), roughness=0.34, metallic=0.25
     )
     mats["Mat_Lamp_Globe"] = _add_simple_pbr(
         "Mat_Lamp_Globe", (0.98, 0.94, 0.85, 1.0), roughness=0.18, emission_strength=1.5
     )
     mats["Mat_Rusty_Pergola"] = _add_noise_pbr(
         "Mat_Rusty_Pergola",
-        base_col=(0.20, 0.075, 0.045, 1.0),
-        alt_col=(0.11, 0.050, 0.035, 1.0),
+        base_col=(0.24, 0.085, 0.048, 1.0),
+        alt_col=(0.14, 0.055, 0.035, 1.0),
         roughness=0.72,
-        metallic=0.55,
+        metallic=0.50,
         noise_scale=6.0,
         bump_strength=0.14,
     )
     mats["Mat_Black_Iron"] = _add_simple_pbr(
         "Mat_Black_Iron", (0.04, 0.042, 0.046, 1.0), roughness=0.38, metallic=0.82
+    )
+    mats["Mat_AC_White"] = _add_simple_pbr(
+        "Mat_AC_White", (0.74, 0.74, 0.72, 1.0), roughness=0.52, metallic=0.15
+    )
+    mats["Mat_LED_Screen"] = _add_simple_pbr(
+        "Mat_LED_Screen", (0.015, 0.018, 0.022, 1.0), roughness=0.14, coat=0.65
+    )
+    mats["Mat_Sign_Green"] = _add_simple_pbr(
+        "Mat_Sign_Green", (0.022, 0.14, 0.062, 1.0), roughness=0.36
+    )
+    mats["Mat_Sign_Blue"] = _add_simple_pbr(
+        "Mat_Sign_Blue", (0.028, 0.22, 0.56, 1.0), roughness=0.32
+    )
+    mats["Mat_Carport_Teal"] = _add_simple_pbr(
+        "Mat_Carport_Teal", (0.075, 0.36, 0.40, 1.0), roughness=0.30, coat=0.35
+    )
+    mats["Mat_Roof_Blue"] = _add_simple_pbr(
+        "Mat_Roof_Blue", (0.08, 0.30, 0.62, 1.0), roughness=0.40, metallic=0.35
     )
 
     # 4. Glazing, Frames & Walls
@@ -261,8 +296,8 @@ def create_material_library() -> dict[str, bpy.types.Material]:
     )
     mats["Mat_Plaster_White"] = _add_noise_pbr(
         "Mat_Plaster_White",
-        base_col=(0.56, 0.54, 0.50, 1.0),
-        alt_col=(0.48, 0.46, 0.43, 1.0),
+        base_col=(0.64, 0.62, 0.58, 1.0),
+        alt_col=(0.56, 0.54, 0.51, 1.0),
         roughness=0.72,
         noise_scale=10.0,
         bump_strength=0.05,
@@ -274,8 +309,8 @@ def create_material_library() -> dict[str, bpy.types.Material]:
     # 5. Sports, Paving, Roads & Water
     mats["Mat_Track_Rubber"] = _add_noise_pbr(
         "Mat_Track_Rubber",
-        base_col=(0.26, 0.045, 0.034, 1.0),
-        alt_col=(0.19, 0.035, 0.026, 1.0),
+        base_col=(0.24, 0.042, 0.032, 1.0),
+        alt_col=(0.18, 0.032, 0.024, 1.0),
         roughness=0.84,
         noise_scale=35.0,
         bump_strength=0.12,
@@ -299,7 +334,7 @@ def create_material_library() -> dict[str, bpy.types.Material]:
 
     mats["Mat_Concrete_Light"] = _add_noise_pbr(
         "Mat_Concrete_Light",
-        base_col=(0.34, 0.34, 0.32, 1.0),
+        base_col=(0.35, 0.35, 0.33, 1.0),
         alt_col=(0.28, 0.28, 0.26, 1.0),
         roughness=0.82,
         noise_scale=4.0,
@@ -315,29 +350,49 @@ def create_material_library() -> dict[str, bpy.types.Material]:
     )
     mats["Mat_Asphalt"] = _add_noise_pbr(
         "Mat_Asphalt",
-        base_col=(0.062, 0.065, 0.068, 1.0),
-        alt_col=(0.042, 0.045, 0.048, 1.0),
+        base_col=(0.058, 0.060, 0.064, 1.0),
+        alt_col=(0.038, 0.040, 0.044, 1.0),
         roughness=0.88,
         noise_scale=22.0,
         bump_strength=0.14,
     )
     mats["Mat_Water_Pond"] = _add_noise_pbr(
         "Mat_Water_Pond",
-        base_col=(0.022, 0.090, 0.062, 1.0),
-        alt_col=(0.015, 0.068, 0.048, 1.0),
+        base_col=(0.022, 0.095, 0.058, 1.0),
+        alt_col=(0.015, 0.072, 0.044, 1.0),
         roughness=0.04,
         noise_scale=16.0,
         bump_strength=0.035,
         coat=0.85,
     )
+    mats["Mat_Water_EastPond"] = _add_noise_pbr(
+        "Mat_Water_EastPond",
+        base_col=(0.040, 0.135, 0.050, 1.0),
+        alt_col=(0.028, 0.105, 0.038, 1.0),
+        roughness=0.06,
+        noise_scale=14.0,
+        bump_strength=0.04,
+        coat=0.80,
+    )
     mats["Mat_Court_Turquoise"] = _add_simple_pbr(
-        "Mat_Court_Turquoise", (0.035, 0.22, 0.24, 1.0), roughness=0.74
+        "Mat_Court_Turquoise", (0.032, 0.24, 0.22, 1.0), roughness=0.74
+    )
+    mats["Mat_Court_Terracotta"] = _add_simple_pbr(
+        "Mat_Court_Terracotta", (0.34, 0.088, 0.058, 1.0), roughness=0.74
     )
     mats["Mat_Marking_Yellow"] = _add_simple_pbr(
         "Mat_Marking_Yellow", (0.78, 0.56, 0.05, 1.0), roughness=0.55
     )
 
-    # 6. Roofs, Flags, Bulletin, Solar
+    # 6. Roofs (dark charcoal bitumen tar + weathered concrete), Flags, Bulletin, Solar
+    mats["Mat_Roof_Tar"] = _add_noise_pbr(
+        "Mat_Roof_Tar",
+        base_col=(0.052, 0.054, 0.058, 1.0),
+        alt_col=(0.036, 0.038, 0.042, 1.0),
+        roughness=0.86,
+        noise_scale=4.5,
+        bump_strength=0.12,
+    )
     mats["Mat_Roof_Tile_Red"] = _add_noise_pbr(
         "Mat_Roof_Tile_Red",
         base_col=(0.24, 0.062, 0.042, 1.0),
@@ -348,8 +403,8 @@ def create_material_library() -> dict[str, bpy.types.Material]:
     )
     mats["Mat_Roof_Grey"] = _add_noise_pbr(
         "Mat_Roof_Grey",
-        base_col=(0.22, 0.225, 0.22, 1.0),
-        alt_col=(0.17, 0.175, 0.17, 1.0),
+        base_col=(0.24, 0.245, 0.235, 1.0),
+        alt_col=(0.18, 0.185, 0.18, 1.0),
         roughness=0.86,
         noise_scale=3.0,
         bump_strength=0.10,
@@ -405,13 +460,18 @@ def create_material_library() -> dict[str, bpy.types.Material]:
         noise_scale=15.0,
         bump_strength=0.10,
     )
-    mats["Mat_Foliage_Burgundy"] = _add_simple_pbr(
-        "Mat_Foliage_Burgundy", (0.18, 0.035, 0.055, 1.0), roughness=0.76
+    mats["Mat_Foliage_Burgundy"] = _add_noise_pbr(
+        "Mat_Foliage_Burgundy",
+        base_col=(0.15, 0.022, 0.042, 1.0),
+        alt_col=(0.10, 0.015, 0.030, 1.0),
+        roughness=0.78,
+        noise_scale=18.0,
+        bump_strength=0.14,
     )
     mats["Mat_Lotus_Leaf"] = _add_noise_pbr(
         "Mat_Lotus_Leaf",
-        base_col=(0.095, 0.26, 0.068, 1.0),
-        alt_col=(0.065, 0.20, 0.050, 1.0),
+        base_col=(0.085, 0.24, 0.058, 1.0),
+        alt_col=(0.058, 0.18, 0.042, 1.0),
         roughness=0.58,
         noise_scale=18.0,
         bump_strength=0.08,

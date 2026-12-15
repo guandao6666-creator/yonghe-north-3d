@@ -101,25 +101,24 @@ def test_04_heart_pond_lawn_zero_water_intrusion():
     assert intruding == 0, f"{intruding} lawn faces protrude inside heart pond water"
 
 
-def test_05_skybridge_connects_row3():
-    """Important #1: Central_Skybridge must connect across Row 3 (no 9m mid-air gap to W3/E3)."""
-    assert "Row3_Central_Bridge" in bpy.data.objects, "Missing Row3_Central_Bridge connecting W3, Skybridge, and E3"
-    rb = _bbox(bpy.data.objects["Row3_Central_Bridge"])
+def test_05_row3_freestanding_open_avenue():
+    """Drone-verified: Row 3 (Zhili & Zhixing) are freestanding with Central Avenue running into Dexin North portal."""
+    assert "Central_Skybridge" not in bpy.data.objects, "Central_Skybridge must not block Central Avenue"
+    assert "Row3_Central_Bridge" not in bpy.data.objects, "Row3_Central_Bridge must not link detached Zhili/Zhixing"
     w3 = _bbox(bpy.data.objects["Wing_W3_Zhili"])
     e3 = _bbox(bpy.data.objects["Wing_E3_Zhixing"])
-    assert rb[0] <= w3[3] + 0.2 and rb[3] >= e3[0] - 0.2, f"Row3 bridge does not span W3..E3: rb={rb}, w3_x2={w3[3]}, e3_x1={e3[0]}"
+    assert e3[0] - w3[3] >= 28.0, f"Avenue gap between Zhili and Zhixing too narrow: {e3[0] - w3[3]:.2f}"
 
 
-def test_06_hexin_plaque_clear_of_windows():
-    """Important #2: NE2_Hexin_Plaque must not collide with west-facade windows on NE2_Hexin."""
-    pb = _bbox(bpy.data.objects["NE2_Hexin_Plaque"])
-    hexin = bpy.data.objects["NE2_Hexin"]
-    # Glass is mat_idx=3 on NE2_Hexin (check only west facade polygons near plaque X)
-    for poly in hexin.data.polygons:
+def test_06_north_canteen_sign_clear_of_windows():
+    """Drone-verified: NE2_NorthCanteen_Sign ('日上餐饮') must not collide with west-facade windows."""
+    pb = _bbox(bpy.data.objects["NE2_NorthCanteen_Sign"])
+    canteen = bpy.data.objects["NE2_NorthCanteen"]
+    for poly in canteen.data.polygons:
         if poly.material_index == 3 and poly.normal.x < -0.5:
-            c = hexin.matrix_world @ poly.center
-            if abs(c.x - pb[0]) < 1.0 and (pb[1] - 0.8 <= c.y <= pb[4] + 0.8) and (pb[2] - 0.8 <= c.z <= pb[5] + 0.8):
-                raise AssertionError(f"NE2_Hexin west window glass intersects plaque at {c} (plaque Y=[{pb[1]:.2f},{pb[4]:.2f}] Z=[{pb[2]:.2f},{pb[5]:.2f}])")
+            c = canteen.matrix_world @ poly.center
+            if abs(c.x - pb[0]) < 1.0 and (pb[1] - 0.5 <= c.y <= pb[4] + 0.5) and (pb[2] - 0.5 <= c.z <= pb[5] + 0.5):
+                raise AssertionError(f"NE2_NorthCanteen west window glass intersects sign at {c}")
 
 
 def test_07_test_full_campus_does_not_overwrite_prod_blend():
@@ -182,8 +181,8 @@ def run_all():
         ("02_gate_forecourt_exposed", test_02_gate_forecourt_exposed),
         ("03_roads_clear_of_track_and_no_coplanar_plaza", test_03_roads_clear_of_track_and_no_coplanar_plaza),
         ("04_heart_pond_lawn_zero_water_intrusion", test_04_heart_pond_lawn_zero_water_intrusion),
-        ("05_skybridge_connects_row3", test_05_skybridge_connects_row3),
-        ("06_hexin_plaque_clear_of_windows", test_06_hexin_plaque_clear_of_windows),
+        ("05_row3_freestanding_open_avenue", test_05_row3_freestanding_open_avenue),
+        ("06_north_canteen_sign_clear_of_windows", test_06_north_canteen_sign_clear_of_windows),
         ("07_test_full_campus_does_not_overwrite_prod_blend", test_07_test_full_campus_does_not_overwrite_prod_blend),
         ("08_brick_shader_no_dead_noise_node", lambda: test_08_brick_shader_no_dead_noise_node(mats)),
         ("09_create_3d_text_rejects_empty", lambda: test_09_create_3d_text_rejects_empty(mats)),

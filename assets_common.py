@@ -305,10 +305,11 @@ def build_stair_tower(
     front_facing: str = "SOUTH",
     plaque_text: str = "",
     plaque_side: str = "RIGHT",
+    skip_side: str | None = None,
 ) -> list[bpy.types.Object]:
-    """Build Yonghe High School's signature 6F projecting red-brick stair tower
-    with cantilevered flat roof cap (挑檐帽), recessed shadow neck, paired slit windows,
-    and optional vertical metallic gold building name plaque."""
+    """Build Yonghe High School's signature projecting red-brick stair tower topped
+    by an open-sided flat concrete pavilion canopy on 4 corner columns (drone #13/#21/#23),
+    paired slit windows, and optional vertical metallic gold building name plaque."""
     mat_list = [
         mats["Mat_RedBrick_Tile"],      # 0
         mats["Mat_Granite_Dark"],       # 1
@@ -316,36 +317,41 @@ def build_stair_tower(
         mats["Mat_Glass_Teal"],         # 3
         mats["Mat_Interior_Dark"],      # 4
         mats["Mat_Concrete_Light"],     # 5
-        mats["Mat_Roof_Grey"],          # 6
+        mats["Mat_Roof_Tar"],           # 6
+        mats["Mat_Plaster_White"],      # 7
     ]
     bm = bmesh.new()
-    total_h = floors * floor_h
+    # Main brick shaft rises (floors - 1) full stories + stair penthouse + open column canopy
+    main_h = (floors - 1) * floor_h
+    pent_h = floor_h * 0.72
+    total_h = main_h + pent_h
     plinth_h = 0.65
-    neck_h = 0.45
-    cap_h = 0.50
-    overhang = 0.95
+    canopy_clear = 2.05
+    canopy_thick = 0.42
+    overhang = 1.05
 
     # Granite base plinth
     _add_bm_box(bm, (center_x, center_y, plinth_h * 0.5), (width + 0.16, depth + 0.16, plinth_h), 1)
-    # Main red-brick shaft up to recessed shadow neck
-    shaft_h = total_h - plinth_h - neck_h
-    _add_bm_box(bm, (center_x, center_y, plinth_h + shaft_h * 0.5), (width, depth, shaft_h), 0)
-    # Recessed dark shadow neck directly beneath cantilevered cap
-    _add_bm_box(
-        bm,
-        (center_x, center_y, total_h - neck_h * 0.5),
-        (width - 0.55, depth - 0.55, neck_h),
-        4,
-    )
-    # Signature cantilevered flat roof cap (挑檐帽) — matching burgundy red brick fascia
+    # Main red-brick shaft up to wing roof parapet level + recessed stair penthouse
+    _add_bm_box(bm, (center_x, center_y, plinth_h + (main_h - plinth_h) * 0.5), (width, depth, main_h - plinth_h), 0)
+    # Stairwell penthouse core + dark tar roof deck
+    _add_bm_box(bm, (center_x, center_y, main_h + pent_h * 0.5), (width - 0.30, depth - 0.30, pent_h), 0)
+    _add_bm_box(bm, (center_x, center_y, total_h + 0.08), (width - 0.50, depth - 0.50, 0.16), 6)
+
+    # Open-sided flat concrete canopy supported on 4 corner columns (drone #13/#14/#21/#23)
+    col_off_x = width * 0.5 - 0.55
+    col_off_y = depth * 0.5 - 0.55
+    for sx in (-col_off_x, col_off_x):
+        for sy in (-col_off_y, col_off_y):
+            _add_bm_box(bm, (center_x + sx, center_y + sy, total_h + canopy_clear * 0.5), (0.58, 0.58, canopy_clear), 7)
+    # Cantilevered flat canopy slab (light concrete/plaster underside & fascia + dark tar top)
     cap_w = width + 2.0 * overhang
     cap_d = depth + 2.0 * overhang
-    cap_z = total_h + cap_h * 0.5
-    _add_bm_box(bm, (center_x, center_y, cap_z - 0.14), (cap_w, cap_d, 0.20), 0)
-    _add_bm_box(bm, (center_x, center_y, cap_z + 0.10), (cap_w + 0.06, cap_d + 0.06, 0.30), 0)
-    _add_bm_box(bm, (center_x, center_y, total_h + cap_h + 0.05), (cap_w - 0.4, cap_d - 0.4, 0.10), 6)
+    cap_z = total_h + canopy_clear + canopy_thick * 0.5
+    _add_bm_box(bm, (center_x, center_y, cap_z), (cap_w, cap_d, canopy_thick), 7)
+    _add_bm_box(bm, (center_x, center_y, total_h + canopy_clear + canopy_thick + 0.05), (cap_w - 0.45, cap_d - 0.45, 0.10), 6)
 
-    # Paired narrow horizontal slit windows on south face (matching zhixing.jpg)
+    # Paired narrow horizontal slit windows on south face (matching zhixing.jpg & drone)
     south_y = center_y - depth * 0.5
     slit_x_center = center_x - width * 0.22 if plaque_side == "RIGHT" else center_x + width * 0.22
     if not plaque_text:
@@ -366,9 +372,9 @@ def build_stair_tower(
                 rows=1,
             )
 
-    # Side 2x2 windows (skip west gable on Zhili solid brick facade per zhili.jpg)
+    # Side 2x2 windows (skip gable carrying plaque and skip side attached directly to wing)
     for side_x, side_dir in ((center_x - width * 0.5 - 0.01, "WEST"), (center_x + width * 0.5 + 0.01, "EAST")):
-        if front_facing == side_dir and plaque_text:
+        if (front_facing == side_dir and plaque_text) or (skip_side == side_dir):
             continue
         for fl in range(floors - 1):
             z_mid = (fl + 0.55) * floor_h
@@ -392,13 +398,13 @@ def build_stair_tower(
     if plaque_text:
         px = center_x + width * 0.22 if plaque_side == "RIGHT" else center_x - width * 0.22
         if front_facing == "SOUTH":
-            loc = (px, south_y - 0.12, total_h * 0.58)
+            loc = (px, south_y - 0.12, main_h * 0.62)
             rot = (90.0, 0.0, 0.0)
         elif front_facing == "WEST":
-            loc = (center_x - width * 0.5 - 0.12, center_y, total_h * 0.58)
+            loc = (center_x - width * 0.5 - 0.12, center_y, main_h * 0.62)
             rot = (90.0, 0.0, -90.0)
         else:
-            loc = (center_x + width * 0.5 + 0.12, center_y, total_h * 0.58)
+            loc = (center_x + width * 0.5 + 0.12, center_y, main_h * 0.62)
             rot = (90.0, 0.0, 90.0)
         plaque_obj = create_3d_text(
             f"{name}_Plaque_{plaque_text}",
@@ -441,8 +447,9 @@ def build_open_corridor_wing(
         mats["Mat_Window_Frame"],       # 4
         mats["Mat_Glass_Teal"],         # 5
         mats["Mat_Interior_Dark"],      # 6
-        mats["Mat_Roof_Grey"],          # 7
+        mats["Mat_Roof_Tar"],           # 7
         mats["Mat_Concrete_Light"],     # 8
+        mats["Mat_AC_White"],           # 9
     ]
     bm = bmesh.new()
     w = x_max - x_min
@@ -560,8 +567,9 @@ def build_open_corridor_wing(
                 rows=2,
             )
 
-            # Back (north) facade recessed classroom windows
+            # Back (north) facade recessed classroom windows + white AC outdoor condenser units (drone #13/#23)
             back_facing = "NORTH" if corridor_side == "SOUTH" else "SOUTH"
+            ac_out = 0.24 if back_facing == "NORTH" else -0.24
             for dx_off in (-bay_w * 0.24, bay_w * 0.24):
                 _add_framed_window(
                     bm,
@@ -575,6 +583,8 @@ def build_open_corridor_wing(
                     cols=3,
                     rows=2,
                 )
+            if fl >= 1:
+                _add_bm_box(bm, (bm_x, back_wall_y + ac_out, z_floor + 0.40), (0.82, 0.34, 0.56), 9)
 
     # Roof deck & 1.15 m red-brick parapet with stone coping
     parapet_h = 1.15
@@ -607,12 +617,29 @@ def create_tree_prototypes(mats: dict) -> dict[str, bpy.types.Object]:
     rng = random.Random(42)
     trees: dict[str, bpy.types.Object] = {}
 
-    # 1. Deodar Cedar (雪松) - tall conical layered evergreen
+    # 1. Deodar Cedar (雪松) - tall organic layered evergreen with sweeping irregular boughs (drone #02/#22)
     bm = bmesh.new()
-    _add_bm_cyl(bm, (0, 0, 4.5), 0.32, 0.06, 9.0, segments=8, mat_idx=0)
-    tiers = [(2.6, 2.7, 2.2), (4.2, 2.35, 2.1), (5.8, 1.95, 2.0), (7.3, 1.50, 1.9), (8.7, 1.05, 1.7), (9.9, 0.55, 1.5)]
-    for zc, rad, h in tiers:
-        _add_bm_cyl(bm, (0, 0, zc), rad, rad * 0.12, h, segments=10, mat_idx=1)
+    _add_bm_cyl(bm, (0, 0, 6.2), 0.36, 0.06, 12.4, segments=8, mat_idx=0)
+    tiers = [
+        (2.4, 3.2, 6), (4.0, 2.9, 6), (5.6, 2.55, 6),
+        (7.2, 2.15, 5), (8.8, 1.70, 5), (10.3, 1.20, 4), (11.6, 0.72, 4),
+    ]
+    for idx_t, (zc, rad, n_boughs) in enumerate(tiers):
+        _add_bm_ico(bm, (0.0, 0.0, zc + 0.25), (rad * 0.65, rad * 0.65, 0.85), subdivisions=2, mat_idx=1, jitter=0.16, rng=rng)
+        for bi in range(n_boughs):
+            ang = 2.0 * math.pi * bi / n_boughs + idx_t * 0.48
+            bx = math.cos(ang) * rad * 0.62
+            by = math.sin(ang) * rad * 0.62
+            _add_bm_ico(
+                bm,
+                (bx, by, zc - 0.15 + rng.uniform(-0.18, 0.18)),
+                (rad * 0.46, rad * 0.42, 0.62),
+                subdivisions=2,
+                mat_idx=1,
+                jitter=0.22,
+                rng=rng,
+            )
+    _add_bm_ico(bm, (0.0, 0.0, 12.6), (0.55, 0.55, 0.95), subdivisions=2, mat_idx=1, jitter=0.18, rng=rng)
     trees["cedar"] = finalize_bmesh("Proto_Tree_Cedar", bm, [mats["Mat_Bark"], mats["Mat_Foliage_Cedar"]], pcol, smooth=True)
 
     # 2. Camphor Tree (香樟) - lush broad multi-cluster shade tree
@@ -687,30 +714,27 @@ def create_prop_prototypes(mats: dict) -> dict[str, bpy.types.Object]:
     pcol = _make_prototype_collection()
     props: dict[str, bpy.types.Object] = {}
 
-    # 1. Antique Bronze Multi-Globe Ceremonial Lamppost (gate.jpg / hero-gate.jpg)
+    # 1. Cream-White Multi-Globe Floral Lamppost (8-globe top ring + center globe, drone #00/#25/#27)
     bm = bmesh.new()
     _add_bm_cyl(bm, (0, 0, 0.40), 0.24, 0.16, 0.80, segments=10, mat_idx=0)
-    _add_bm_cyl(bm, (0, 0, 2.65), 0.11, 0.075, 3.90, segments=10, mat_idx=0)
+    _add_bm_cyl(bm, (0, 0, 2.80), 0.11, 0.075, 4.20, segments=10, mat_idx=0)
     # Center top globe
-    _add_bm_ico(bm, (0, 0, 4.82), 0.24, subdivisions=2, mat_idx=1)
-    # 6 curved arms with globes
-    for i in range(6):
-        ang = 2.0 * math.pi * i / 6.0
-        ax, ay = math.cos(ang) * 0.58, math.sin(ang) * 0.58
-        _add_bm_box(bm, (ax * 0.5, ay * 0.5, 4.25), (0.62, 0.045, 0.055), 0, rot_euler=(0.0, -0.25, ang))
-        _add_bm_ico(bm, (ax, ay, 4.48), 0.19, subdivisions=2, mat_idx=1)
+    _add_bm_ico(bm, (0, 0, 5.15), 0.25, subdivisions=2, mat_idx=1)
+    # 8 radial floral arms with round globes
+    for i in range(8):
+        ang = 2.0 * math.pi * i / 8.0
+        ax, ay = math.cos(ang) * 0.64, math.sin(ang) * 0.64
+        _add_bm_box(bm, (ax * 0.5, ay * 0.5, 4.55), (0.68, 0.045, 0.055), 0, rot_euler=(0.0, -0.25, ang))
+        _add_bm_ico(bm, (ax, ay, 4.78), 0.18, subdivisions=2, mat_idx=1)
     props["bronze_lamp"] = finalize_bmesh("Proto_Bronze_Lamp", bm, [mats["Mat_Bronze_Lamp"], mats["Mat_Lamp_Globe"]], pcol, smooth=True)
 
-    # 2. Rooftop Solar Water Heater Array (aerial-gate.jpg / dorm roofs)
+    # 2. Sleek Tilted Rooftop Solar Collector Panel (drone #05 South Canteen parapet)
     bm = bmesh.new()
-    # Steel stand frame
-    _add_bm_box(bm, (-0.85, 0.0, 0.55), (0.06, 1.5, 1.1), 0)
-    _add_bm_box(bm, (0.85, 0.0, 0.55), (0.06, 1.5, 1.1), 0)
-    # Horizontal stainless water tank at top north edge
-    _add_bm_cyl(bm, (0.0, 0.55, 1.25), 0.22, 0.22, 1.95, segments=10, mat_idx=0, rot_euler=(0.0, math.pi * 0.5, 0.0))
-    # Tilted blue collector panel representing vacuum tubes
-    _add_bm_box(bm, (0.0, -0.05, 0.72), (1.82, 1.55, 0.07), 1, rot_euler=(math.radians(36.0), 0.0, 0.0))
-    props["solar_heater"] = finalize_bmesh("Proto_Solar_Heater", bm, [mats["Mat_Stainless_Steel"], mats["Mat_Solar_Blue"]], pcol, smooth=True)
+    _add_bm_box(bm, (-0.85, 0.0, 0.42), (0.05, 1.4, 0.84), 0)
+    _add_bm_box(bm, (0.85, 0.0, 0.42), (0.05, 1.4, 0.84), 0)
+    _add_bm_box(bm, (0.0, 0.0, 0.62), (2.25, 1.75, 0.06), 1, rot_euler=(math.radians(32.0), 0.0, 0.0))
+    _add_bm_box(bm, (0.0, 0.0, 0.58), (2.32, 1.82, 0.04), 0, rot_euler=(math.radians(32.0), 0.0, 0.0))
+    props["solar_heater"] = finalize_bmesh("Proto_Solar_Heater", bm, [mats["Mat_Stainless_Steel"], mats["Mat_Solar_Blue"]], pcol)
 
     # 3. Lotus Pad (for SW heart-shaped lotus pond)
     bm = bmesh.new()
@@ -723,11 +747,18 @@ def create_prop_prototypes(mats: dict) -> dict[str, bpy.types.Object]:
     _add_bm_cyl(bm, (0, 0, 0.72), 0.098, 0.098, 0.14, segments=12, mat_idx=1)
     props["bollard"] = finalize_bmesh("Proto_Bollard", bm, [mats["Mat_Stainless_Steel"], mats["Mat_Marking_Yellow"]], pcol, smooth=True)
 
-    # 5. Granite Stone Sphere (hero-gate.jpg)
+    # 5. Granite Stone Sphere (hero-gate.jpg / drone #25/#27)
     bm = bmesh.new()
     _add_bm_cyl(bm, (0, 0, 0.05), 0.20, 0.18, 0.10, segments=12, mat_idx=0)
     _add_bm_ico(bm, (0, 0, 0.34), 0.28, subdivisions=2, mat_idx=0)
     props["stone_sphere"] = finalize_bmesh("Proto_Stone_Sphere", bm, [mats["Mat_Granite_Beige"]], pcol, smooth=True)
+
+    # 6. Rooftop Stainless Water Tank Unit (for flat-roofed dormitories, drone #06/#07/#17)
+    bm = bmesh.new()
+    _add_bm_box(bm, (0.0, 0.0, 0.18), (3.4, 2.2, 0.36), 1)
+    _add_bm_box(bm, (0.0, 0.0, 1.15), (3.0, 1.9, 1.60), 0)
+    _add_bm_cyl(bm, (-0.95, 0.0, 2.15), 0.42, 0.42, 0.50, segments=12, mat_idx=0)
+    props["water_tank"] = finalize_bmesh("Proto_Water_Tank", bm, [mats["Mat_Stainless_Steel"], mats["Mat_Concrete_Dark"]], pcol)
 
     return props
 

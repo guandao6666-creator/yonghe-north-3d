@@ -1,5 +1,6 @@
-"""Zone 1: Campus ground, Beihuan Road, Modern Granite Main Gate, Guardhouse,
-Entry Reflecting Pool & Hedge Island, Twin Heart-Shaped Ponds, and U-Shaped Flag Plaza."""
+"""Zone 1: Campus ground, Beihuan Road (with medians, yellow grid, crosswalks, 礼让行人),
+Modern Granite Main Gate, Guardhouse, Entry Reflecting Pool (terracotta rim) & Hedge Island,
+Twin Heart-Shaped Ponds (dense West lotus / green East pond with NW railing), and Flag Plaza."""
 import math
 import random
 import bpy
@@ -46,6 +47,8 @@ def _build_heart_pond(
     rot_deg: float,
     mats: dict,
     col: bpy.types.Collection,
+    water_mat_key: str = "Mat_Water_Pond",
+    add_nw_railing: bool = False,
 ) -> tuple[bpy.types.Object, list[tuple[float, float]]]:
     """Build a sunken heart-shaped pond with stone coping rim, basin wall, dark bed, and water."""
     pts = _heart_points(cx, cy, rx, ry, n=56, rot_deg=rot_deg)
@@ -59,9 +62,9 @@ def _build_heart_pond(
     w_verts = [bm_w.verts.new((px, py, z_water)) for px, py in pts]
     bm_w.faces.new(w_verts)
     bmesh.ops.triangulate(bm_w, faces=bm_w.faces[:])
-    water_obj = ac.finalize_bmesh(name, bm_w, [mats["Mat_Water_Pond"]], col)
+    water_obj = ac.finalize_bmesh(name, bm_w, [mats[water_mat_key]], col)
 
-    # 2. Basin bed + sloped stone embankment + raised stone coping rim
+    # 2. Basin bed + sloped stone embankment + raised stone coping rim + optional NW waterside railing
     bm_b = bmesh.new()
     bed_v = [bm_b.verts.new((px, py, z_bed)) for px, py in pts]
     f_bed = bm_b.faces.new(bed_v)
@@ -81,17 +84,43 @@ def _build_heart_pond(
 
     for i in range(n):
         j = (i + 1) % n
-        # Inner bank wall
         f1 = bm_b.faces.new((bed_v[i], bed_v[j], inner_top[j], inner_top[i]))
         f1.material_index = 0
-        # Top stone coping
         f2 = bm_b.faces.new((inner_top[i], inner_top[j], outer_top[j], outer_top[i]))
         f2.material_index = 0
-        # Outer edge
         f3 = bm_b.faces.new((outer_top[i], outer_top[j], outer_bot[j], outer_bot[i]))
         f3.material_index = 0
 
-    ac.finalize_bmesh(f"{name}_Basin", bm_b, [mats["Mat_Granite_Beige"], mats["Mat_Concrete_Dark"]], col)
+    # Low bank-hugging weathered stone/wood shoreline railing along NW outer bank of East Heart Pond (drone #24/#26/#29)
+    if add_nw_railing:
+        nw_pts = [
+            (px, py) for (px, py) in pts
+            if px < cx - 3.5 and py > cy + 1.5
+        ]
+        for idx_p, (px, py) in enumerate(nw_pts):
+            vx, vy = px - cx, py - cy
+            ln = math.hypot(vx, vy) + 1e-6
+            rx_p, ry_p = px + vx / ln * 0.78, py + vy / ln * 0.78
+            if idx_p % 2 == 0:
+                ac._add_bm_box(bm_b, (rx_p, ry_p, z_rim + 0.30), (0.10, 0.10, 0.60), 0)
+            if idx_p + 1 < len(nw_pts):
+                nx, ny = nw_pts[idx_p + 1]
+                nvx, nvy = nx - cx, ny - cy
+                nln = math.hypot(nvx, nvy) + 1e-6
+                rx2, ry2 = nx + nvx / nln * 0.78, ny + nvy / nln * 0.78
+                seg = math.hypot(rx2 - rx_p, ry2 - ry_p)
+                if seg < 3.6:
+                    ang = math.atan2(ry2 - ry_p, rx2 - rx_p)
+                    mx, my = 0.5 * (rx_p + rx2), 0.5 * (ry_p + ry2)
+                    ac._add_bm_box(bm_b, (mx, my, z_rim + 0.58), (seg + 0.04, 0.07, 0.07), 0, rot_euler=(0, 0, ang))
+                    ac._add_bm_box(bm_b, (mx, my, z_rim + 0.32), (seg + 0.04, 0.05, 0.05), 0, rot_euler=(0, 0, ang))
+
+    ac.finalize_bmesh(
+        f"{name}_Basin",
+        bm_b,
+        [mats["Mat_Granite_Beige"], mats["Mat_Concrete_Dark"], mats["Mat_Cream_Facade"]],
+        col,
+    )
     return water_obj, pts
 
 
@@ -104,9 +133,8 @@ def _build_ground_with_pond_cutouts(
     """Build Campus_Ground as a clean campus terrain slab with real recessed cutouts for both heart ponds."""
     bm = bmesh.new()
     z0 = config.ELEV["ground"]
-    # Build main ground outside the front garden band (y in [45, 510], y in [-12, 0])
-    # and subdivide front garden band y in [0, 45] cleanly, skipping pond interiors
-    ac._add_bm_box(bm, (-50.0, 278.0, z0 - 0.50), (360.0, 466.0, 1.0), 0)  # y: 45..511
+    # Main campus base slabs outside front garden band (matching stepped north boundary)
+    ac._add_bm_box(bm, (-50.0, 260.0, z0 - 0.50), (360.0, 430.0, 1.0), 0)  # y: 45..475
     ac._add_bm_box(bm, (-50.0, -5.0, z0 - 0.50), (360.0, 10.0, 1.0), 0)    # y: -10..0
     # Side strips west of SW garden and east of SE garden in y: 0..45
     ac._add_bm_box(bm, (-148.0, 22.5, z0 - 0.50), (164.0, 45.0, 1.0), 0)   # x: -230..-66
@@ -126,10 +154,8 @@ def _build_ground_with_pond_cutouts(
             vx, vy = px - pcx, py - pcy
             ln = math.hypot(vx, vy) + 1e-6
             ux, uy = vx / ln, vy / ln
-            # Start right on the stone coping rim (0.55m outside pond water edge)
             ix = px + ux * 0.55
             iy = py + uy * 0.55
-            # Ray-cast from (pcx, pcy) along (ux, uy) to garden bounding rectangle [gx0,gx1] x [gy0,gy1]
             t_max = 1e9
             if ux > 1e-6:
                 t_max = min(t_max, (gx1 - pcx) / ux)
@@ -152,7 +178,8 @@ def _build_ground_with_pond_cutouts(
 
 
 def _build_beihuan_road(mats: dict, col: bpy.types.Collection) -> None:
-    """Build South Beihuan Road (王审知大道 / 北环路) with curbs, lane dashes, and exposed gate forecourt."""
+    """Build South 4-lane Beihuan Avenue with green landscaped medians, yellow crosshatch box,
+    twin zebra crosswalks, '礼让行人' road markings, and exposed gate asphalt forecourt (drone #25/#27)."""
     sr = config.ZONES["south_road"]
     rx_c = 0.5 * (sr["x_min"] + sr["x_max"])
     rx_w = sr["x_max"] - sr["x_min"]
@@ -161,7 +188,7 @@ def _build_beihuan_road(mats: dict, col: bpy.types.Collection) -> None:
     z_rd = config.ELEV["road"]
 
     bm = bmesh.new()
-    # Asphalt roadway
+    # Wide 4-lane asphalt roadway + outer non-motorized lanes
     ac._add_bm_box(bm, (rx_c, ry_c, z_rd - 0.15), (rx_w, ry_d, 0.30), 0)
     # North sidewalk SPLIT around gate forecourt [-26, +26] so dark asphalt apron & markings are exposed
     w_w = -26.0 - sr["x_min"]
@@ -170,43 +197,94 @@ def _build_beihuan_road(mats: dict, col: bpy.types.Collection) -> None:
     ac._add_bm_box(bm, (26.0 + e_w * 0.5, sr["y_max"] + 3.8, z_rd + 0.08), (e_w, 7.6, 0.26), 1)
     # South sidewalk
     ac._add_bm_box(bm, (rx_c, sr["y_min"] - 3.5, z_rd + 0.08), (rx_w, 7.0, 0.26), 1)
-    # Double yellow center divider
-    ac._add_bm_box(bm, (rx_c, ry_c - 0.18, z_rd + 0.02), (rx_w - 4.0, 0.15, 0.02), 2)
-    ac._add_bm_box(bm, (rx_c, ry_c + 0.18, z_rd + 0.02), (rx_w - 4.0, 0.15, 0.02), 2)
+
+    # Landscaped green median strips separating outer non-motorized lanes (broken around gate opening [-28, +28])
+    for my in (ry_c + 10.2, ry_c - 10.2):
+        mw = -28.0 - sr["x_min"]
+        me = sr["x_max"] - 28.0
+        ac._add_bm_box(bm, (sr["x_min"] + mw * 0.5, my, z_rd + 0.14), (mw, 1.8, 0.28), 4)
+        ac._add_bm_box(bm, (28.0 + me * 0.5, my, z_rd + 0.14), (me, 1.8, 0.28), 4)
+
+    # Double yellow center divider (broken across gate yellow box [-16, +16])
+    for sx0, sx1 in ((sr["x_min"] + 4.0, -16.5), (16.5, sr["x_max"] - 4.0)):
+        seg_c, seg_w = 0.5 * (sx0 + sx1), sx1 - sx0
+        ac._add_bm_box(bm, (seg_c, ry_c - 0.18, z_rd + 0.02), (seg_w, 0.15, 0.02), 2)
+        ac._add_bm_box(bm, (seg_c, ry_c + 0.18, z_rd + 0.02), (seg_w, 0.15, 0.02), 2)
+
     # Dashed white lane lines
-    for ly in (ry_c - 5.2, ry_c + 5.2):
+    for ly in (ry_c - 4.6, ry_c + 4.6):
         x = sr["x_min"] + 6.0
         while x < sr["x_max"] - 6.0:
-            ac._add_bm_box(bm, (x, ly, z_rd + 0.02), (5.5, 0.14, 0.02), 3)
+            if not (-26.0 <= x <= 26.0):
+                ac._add_bm_box(bm, (x, ly, z_rd + 0.02), (5.5, 0.14, 0.02), 3)
             x += 12.0
+
+    # Large yellow diagonal crosshatch grid box on the main road in front of the gate (drone #25/#27)
+    box_w, box_d = 30.0, 17.0
+    # Outer yellow rectangle border
+    ac._add_bm_box(bm, (0.0, ry_c + box_d * 0.5, z_rd + 0.022), (box_w, 0.22, 0.016), 2)
+    ac._add_bm_box(bm, (0.0, ry_c - box_d * 0.5, z_rd + 0.022), (box_w, 0.22, 0.016), 2)
+    ac._add_bm_box(bm, (-box_w * 0.5, ry_c, z_rd + 0.022), (0.22, box_d, 0.016), 2)
+    ac._add_bm_box(bm, (box_w * 0.5, ry_c, z_rd + 0.022), (0.22, box_d, 0.016), 2)
+    # Crisp diagonal yellow crosshatch stripes inside box
+    for k in range(-9, 10):
+        ox = k * 2.2
+        if abs(ox) < box_w * 0.42:
+            ac._add_bm_box(bm, (ox, ry_c, z_rd + 0.024), (0.18, box_d * 0.92, 0.014), 2, rot_euler=(0, 0, math.radians(38)))
+            ac._add_bm_box(bm, (ox, ry_c, z_rd + 0.025), (0.18, box_d * 0.92, 0.014), 2, rot_euler=(0, 0, math.radians(-38)))
+
+    # Flanking wide white zebra crosswalks West (x=-21) & East (x=+21) of the yellow box
+    for cw_x in (-21.0, 21.0):
+        for s in range(-8, 9):
+            ac._add_bm_box(bm, (cw_x, ry_c + s * 1.05, z_rd + 0.024), (4.6, 0.48, 0.014), 3)
+
     # Exposed dark asphalt gate forecourt apron (Z_top = +0.02)
     ac._add_bm_box(bm, (0.0, -5.8, -0.07), (52.0, 9.6, 0.18), 0)
-    # Exposed yellow diagonal crosshatch markings on forecourt (Z_top = +0.036)
+    # Yellow diagonal crosshatch markings on forecourt apron (Z_top = +0.036)
     for i in range(-10, 11):
-        ac._add_bm_box(bm, (i * 1.4, -7.8, 0.028), (0.14, 2.2, 0.016), 2, rot_euler=(0, 0, math.radians(35)))
+        ac._add_bm_box(bm, (i * 1.4, -8.8, 0.028), (0.14, 1.8, 0.016), 2, rot_euler=(0, 0, math.radians(35)))
 
     ac.finalize_bmesh(
         "Beihuan_Road",
         bm,
-        [mats["Mat_Asphalt"], mats["Mat_Concrete_Light"], mats["Mat_Marking_Yellow"], mats["Mat_White_Sign"]],
+        [
+            mats["Mat_Asphalt"], mats["Mat_Concrete_Light"],
+            mats["Mat_Marking_Yellow"], mats["Mat_White_Sign"],
+            mats["Mat_Lawn_Grass"],
+        ],
         col,
     )
+
+    # Painted white road markings "礼让行人" on West & East approaches (drone #25/#27)
+    for tag, rx_t, ry_t, rz_deg in (
+        ("Road_Yield_West", -29.5, ry_c + 4.5, -90.0),
+        ("Road_Yield_East", 29.5, ry_c - 4.5, 90.0),
+    ):
+        ac.create_3d_text(
+            tag,
+            config.SIGNAGE_TEXT["road_yield"],
+            "slogan",
+            size=1.8,
+            extrude=0.012,
+            location=(rx_t, ry_t, z_rd + 0.025),
+            rotation_deg=(0.0, 0.0, rz_deg),
+            mat=mats["Mat_White_Sign"],
+            col=col,
+            spacing=1.15,
+        )
 
 
 def _build_main_gate(mats: dict, props: dict, col: bpy.types.Collection) -> None:
     """Build Yonghe High School's iconic modern granite sign wall, retractable scissor gate,
-    bollards/spheres, and cantilevered diagonal-fin guardhouse (hero-gate.jpg / gate.jpg)."""
+    Π-shaped stone sphere forecourt, and cantilevered diagonal-fin guardhouse (drone #00/#25-#27)."""
     # 1. Left Sign Wall: stepped beige-granite wall + taller inner gate pier with flared toe
     bm_wall = bmesh.new()
-    # Main wall: x in [-23.2, -12.0], height 3.0 m
-    ac._add_bm_box(bm_wall, (-17.6, 0.0, 0.25), (11.5, 1.05, 0.50), 1)     # dark granite base plinth
-    ac._add_bm_box(bm_wall, (-17.6, 0.0, 1.75), (11.2, 0.86, 2.50), 0)     # pale granite dry-hung courses
-    ac._add_bm_box(bm_wall, (-17.6, 0.0, 3.08), (11.4, 0.96, 0.16), 0)     # stone coping cap
-    # Taller inner gate pier: x in [-12.0, -9.4], height 4.65 m
+    ac._add_bm_box(bm_wall, (-17.6, 0.0, 0.25), (11.5, 1.05, 0.50), 1)
+    ac._add_bm_box(bm_wall, (-17.6, 0.0, 1.75), (11.2, 0.86, 2.50), 0)
+    ac._add_bm_box(bm_wall, (-17.6, 0.0, 3.08), (11.4, 0.96, 0.16), 0)
     ac._add_bm_box(bm_wall, (-10.7, 0.0, 0.25), (2.8, 1.25, 0.50), 1)
     ac._add_bm_box(bm_wall, (-10.7, 0.0, 2.50), (2.6, 1.08, 4.10), 0)
     ac._add_bm_box(bm_wall, (-10.7, 0.0, 4.65), (2.8, 1.22, 0.20), 0)
-    # Flared stone toe stepping toward gate opening
     ac._add_bm_box(bm_wall, (-8.9, 0.0, 0.48), (1.1, 0.96, 0.96), 0)
     ac._add_bm_box(bm_wall, (-9.15, 0.0, 1.15), (0.6, 0.96, 0.50), 0)
     ac.finalize_bmesh("Gate_SignWall", bm_wall, [mats["Mat_Granite_Beige"], mats["Mat_Granite_Dark"]], col)
@@ -234,7 +312,6 @@ def _build_main_gate(mats: dict, props: dict, col: bpy.types.Collection) -> None
         mat=mats["Mat_Gold_Sign"],
         col=col,
     )
-    # Matching inner-facing gold inscription (inscription.jpg)
     ac.create_3d_text(
         "Gate_Text_Title_Inner",
         config.SIGNAGE_TEXT["gate_title"],
@@ -250,10 +327,8 @@ def _build_main_gate(mats: dict, props: dict, col: bpy.types.Collection) -> None
     # 2. Silver Stainless-Steel Retractable Scissor Gate (x in [-8.2, +8.8], ~17 m)
     bm_sc = bmesh.new()
     gx0, gx1 = -8.2, 8.8
-    # Motor head pillar on east side
     ac._add_bm_box(bm_sc, (gx1 - 0.35, 0.0, 0.92), (0.75, 0.65, 1.84), 0)
-    ac._add_bm_box(bm_sc, (gx1 - 0.35, -0.34, 1.50), (0.62, 0.04, 0.24), 1)  # LED strip on head
-    # Diamond cross-bars & vertical posts
+    ac._add_bm_box(bm_sc, (gx1 - 0.35, -0.34, 1.50), (0.62, 0.04, 0.24), 1)
     n_seg = 22
     seg_w = (gx1 - 0.75 - gx0) / n_seg
     for i in range(n_seg + 1):
@@ -266,22 +341,48 @@ def _build_main_gate(mats: dict, props: dict, col: bpy.types.Collection) -> None
             for y_off in (-0.22, 0.22):
                 ac._add_bm_box(bm_sc, (mx, y_off, 0.82), (seg_w * 1.32, 0.035, 0.045), 0, rot_euler=(0, math.radians(48), 0))
                 ac._add_bm_box(bm_sc, (mx, y_off, 0.82), (seg_w * 1.32, 0.035, 0.045), 0, rot_euler=(0, math.radians(-48), 0))
-    ac.finalize_bmesh("Gate_Scissor", bm_sc, [mats["Mat_Stainless_Steel"], mats["Mat_Bulletin_Red"]], col)
+    # Slim open-frame yellow/black metal folding barricade strictly clear of bollards (y = -4.2, drone #25/#27)
+    ac._add_bm_box(bm_sc, (0.0, -4.2, 0.88), (3.6, 0.05, 0.06), 2)
+    ac._add_bm_box(bm_sc, (0.0, -4.2, 0.28), (3.6, 0.05, 0.06), 3)
+    for bx_bar in (-1.75, -0.88, 0.0, 0.88, 1.75):
+        ac._add_bm_box(bm_sc, (bx_bar, -4.2, 0.58), (0.05, 0.05, 0.66), 2 if bx_bar != 0.0 else 3)
+    ac._add_bm_box(bm_sc, (-1.75, -4.2, 0.08), (0.08, 0.55, 0.08), 3)
+    ac._add_bm_box(bm_sc, (1.75, -4.2, 0.08), (0.08, 0.55, 0.08), 3)
+    ac.finalize_bmesh(
+        "Gate_Scissor",
+        bm_sc,
+        [mats["Mat_Stainless_Steel"], mats["Mat_Bulletin_Red"], mats["Mat_Marking_Yellow"], mats["Mat_Black_Iron"]],
+        col,
+    )
 
-    # 3. Right Guardhouse (门卫室) with signature 40-deg cantilevered diagonal structural fin
+    # 3. Right Guardhouse (门卫室) with recessed dark roof basin, slanted side fins & front notice board (drone #26/#27)
     bm_gh = bmesh.new()
-    # Base plinth & stone body: x in [11.2, 22.0], y in [-0.8, 6.2]
     ac._add_bm_box(bm_gh, (16.6, 2.7, 0.22), (11.0, 7.2, 0.44), 1)
     ac._add_bm_box(bm_gh, (16.6, 2.7, 1.95), (10.6, 6.8, 3.05), 0)
-    # Thick cantilevered flat roof slab extending west to x=9.2 over gate entry
-    ac._add_bm_box(bm_gh, (15.8, 2.7, 3.85), (13.4, 8.0, 0.72), 0)
-    # Signature 40-degree diagonal cantilevered fin brace on west side (hero-gate.jpg)
+    # Thick cantilevered flat roof slab with recessed dark roof basin
+    ac._add_bm_box(bm_gh, (15.8, 2.7, 3.72), (13.4, 8.0, 0.46), 0)
+    # Roof perimeter parapet rim around dark flat waterproof basin
+    ac._add_bm_box(bm_gh, (15.8, -1.05, 4.10), (13.4, 0.50, 0.34), 0)
+    ac._add_bm_box(bm_gh, (15.8, 6.45, 4.10), (13.4, 0.50, 0.34), 0)
+    ac._add_bm_box(bm_gh, (9.35, 2.7, 4.10), (0.50, 7.0, 0.34), 0)
+    ac._add_bm_box(bm_gh, (22.25, 2.7, 4.10), (0.50, 7.0, 0.34), 0)
+    ac._add_bm_box(bm_gh, (15.8, 2.7, 3.98), (12.4, 7.0, 0.08), 6)  # dark recessed tar basin
+    # Signature diagonal cantilevered structural fins (west + front corner)
     ac._add_bm_box(bm_gh, (10.4, 2.7, 2.15), (0.55, 1.15, 4.15), 0, rot_euler=(0.0, math.radians(-34.0), 0.0))
-    # Recessed glazed security office windows (south & west)
+    ac._add_bm_box(bm_gh, (10.6, -0.3, 2.15), (0.48, 0.55, 4.05), 0, rot_euler=(0.0, math.radians(-30.0), 0.0))
+    # Recessed glazed security office windows
     ac._add_framed_window(bm_gh, (15.8, -0.72, 1.95), 6.2, 1.95, "SOUTH", 2, 3, 4, cols=4, rows=2)
     ac._add_framed_window(bm_gh, (11.28, 2.7, 1.95), 4.2, 1.95, "WEST", 2, 3, 4, cols=3, rows=2)
-    # Illuminated red LED ticker banner
+    # Illuminated red LED ticker banner + low horizontal red-and-white standing notice board on asphalt (drone #26/#27)
     ac._add_bm_box(bm_gh, (15.8, -0.76, 3.15), (5.4, 0.08, 0.32), 5)
+    ac._add_bm_box(bm_gh, (16.4, -3.1, 0.92), (2.5, 0.12, 1.05), 5)
+    ac._add_bm_box(bm_gh, (16.4, -3.17, 1.24), (2.25, 0.03, 0.22), 7)
+    ac._add_bm_box(bm_gh, (15.3, -3.1, 0.45), (0.08, 0.08, 0.90), 2)
+    ac._add_bm_box(bm_gh, (17.5, -3.1, 0.45), (0.08, 0.08, 0.90), 2)
+    # Tall steel utility pole outside SE gate fence (drone #26/#27)
+    ac._add_bm_cyl(bm_gh, (28.5, -5.2, 7.5), 0.24, 0.12, 15.0, segments=10, mat_idx=2)
+    ac._add_bm_box(bm_gh, (28.5, -5.2, 13.8), (3.2, 0.14, 0.14), 2)
+    ac._add_bm_box(bm_gh, (28.5, -5.2, 12.6), (2.6, 0.14, 0.14), 2)
     ac.finalize_bmesh(
         "Gate_Guardhouse",
         bm_gh,
@@ -289,77 +390,115 @@ def _build_main_gate(mats: dict, props: dict, col: bpy.types.Collection) -> None
             mats["Mat_Granite_Beige"], mats["Mat_Granite_Dark"],
             mats["Mat_Window_Frame_Dark"], mats["Mat_Glass_Teal"],
             mats["Mat_Interior_Dark"], mats["Mat_Bulletin_Red"],
+            mats["Mat_Roof_Tar"], mats["Mat_White_Sign"],
         ],
         col,
     )
 
-    # 4. Security Bollards (16) & Granite Stone Spheres (14) seated cleanly atop forecourt (Z = +0.02)
+    # 4. Security Bollards (16) + Π-shaped 3-sided grid of Spherical Stone Bollards (drone #25/#27)
     for i in range(16):
         bx = -11.5 + i * 1.55
         ac.place_instance(props["bollard"], f"Gate_Bollard_{i+1:02d}", (bx, -6.8, 0.02), col)
-    for i in range(14):
-        sx = -10.4 + i * 1.65
-        ac.place_instance(props["stone_sphere"], f"Gate_Sphere_{i+1:02d}", (sx, -4.0, 0.02), col)
+
+    sphere_locs: list[tuple[float, float]] = []
+    # Continuous E-W line along road edge of forecourt
+    for i in range(15):
+        sphere_locs.append((-11.9 + i * 1.70, -8.3))
+    # Two perpendicular N-S lines flanking central gate lane (Π-shape)
+    for sy in (-6.8, -5.3, -3.8, -2.3):
+        sphere_locs.append((-11.9, sy))
+        sphere_locs.append((11.9, sy))
+    for idx, (sx, sy) in enumerate(sphere_locs, 1):
+        ac.place_instance(props["stone_sphere"], f"Gate_Sphere_{idx:02d}", (sx, sy, 0.02), col)
 
 
 def _build_entry_axis_and_plaza(mats: dict, trees: dict, props: dict, col: bpy.types.Collection) -> None:
-    """Build dual stone driveways, central reflecting pool, hedge island, bulletin boards,
-    U-shaped grid-paved Flag-Raising Plaza, motto plinth, and 3 silver flagpoles."""
+    """Build dual stone driveways, terracotta-rimmed reflecting pool, parterre with 6 red plaques
+    & burgundy dome shrub, East+West bulletin boards, Flag Plaza, motto plinth & 3 flagpoles."""
     z_p = config.ELEV["plaza"]
 
     # 1. Entry paved corridor (y: 0..61.5) abutting U-shaped Flag-Raising Plaza (y: 61.5..89.5) with zero overlap
     bm_pl = bmesh.new()
     ac._add_bm_box(bm_pl, (0.0, 30.75, z_p - 0.04), (30.5, 61.5, 0.08), 0)
     ac._add_bm_box(bm_pl, (0.0, 75.50, z_p - 0.04), (37.0, 28.0, 0.08), 0)
-    # Darker grey orthogonal grid accent bands on Flag-Raising Plaza (stepped 2mm to prevent coplanar intersection)
     for gx in (-15.0, -9.0, -3.0, 3.0, 9.0, 15.0):
         ac._add_bm_box(bm_pl, (gx, 75.5, z_p + 0.006), (0.38, 27.6, 0.012), 1)
     for gy in (63.0, 69.0, 75.0, 81.0, 87.0):
         ac._add_bm_box(bm_pl, (0.0, gy, z_p + 0.009), (36.0, 0.38, 0.012), 1)
-    ac.finalize_bmesh("Plaza_FlagPaving", bm_pl, [mats["Mat_Concrete_Light"], mats["Mat_Concrete_Dark"]], col)
-
-    # 2. Central Rectangular Reflecting Pool (y: 10..21) - 4 hollow rim walls + exposed emerald water
-    bm_rp = bmesh.new()
-    ac._add_bm_box(bm_rp, (0.0, 10.15, 0.26), (10.2, 0.50, 0.44), 0)  # south rim
-    ac._add_bm_box(bm_rp, (0.0, 20.85, 0.26), (10.2, 0.50, 0.44), 0)  # north rim
-    ac._add_bm_box(bm_rp, (-4.85, 15.5, 0.26), (0.50, 10.2, 0.44), 0) # west rim
-    ac._add_bm_box(bm_rp, (4.85, 15.5, 0.26), (0.50, 10.2, 0.44), 0)  # east rim
-    ac._add_bm_box(bm_rp, (0.0, 15.5, 0.34), (9.2, 10.2, 0.10), 1)    # visible emerald water surface
-    ac._add_bm_box(bm_rp, (0.0, 9.6, 0.22), (3.4, 0.7, 0.38), 2)      # south stone feature slab
-    ac.finalize_bmesh("Entry_ReflectingPool", bm_rp, [mats["Mat_RedBrick_Dark"], mats["Mat_Water_Pond"], mats["Mat_Granite_Beige"]], col)
-
-    # 3. Trimmed Boxwood Hedge Island (y: 23.5..45.5) + Burgundy round shrub at north end
-    bm_hi = bmesh.new()
-    ac._add_bm_box(bm_hi, (0.0, 34.5, 0.18), (9.4, 22.0, 0.36), 0)     # stone curb
-    ac._add_bm_box(bm_hi, (0.0, 34.0, 0.62), (8.4, 19.8, 0.68), 1)     # trimmed boxwood hedge
-    ac._add_bm_box(bm_hi, (0.0, 23.3, 0.45), (2.8, 0.35, 0.65), 2)     # red low plaque on south face
-    ac._add_bm_ico(bm_hi, (0.0, 42.8, 0.95), (2.1, 2.1, 1.35), subdivisions=2, mat_idx=3)  # burgundy dome bush
+    # Low yellow/blue display strip along ground base of East N-S wing (drone #02/#33)
+    ac._add_bm_box(bm_pl, (18.4, 76.5, z_p + 0.45), (0.18, 18.0, 0.85), 2)
+    ac._add_bm_box(bm_pl, (18.4, 76.5, z_p + 0.96), (0.20, 18.0, 0.22), 3)
     ac.finalize_bmesh(
-        "Entry_HedgeIsland",
-        bm_hi,
-        [mats["Mat_Granite_Beige"], mats["Mat_Foliage_Camphor"], mats["Mat_Bulletin_Red"], mats["Mat_Foliage_Burgundy"]],
+        "Plaza_FlagPaving",
+        bm_pl,
+        [mats["Mat_Concrete_Light"], mats["Mat_Concrete_Dark"], mats["Mat_Sign_Blue"], mats["Mat_Marking_Yellow"]],
         col,
     )
 
-    # 4. Curving row of 5 Red-Framed Campus Bulletin Boards along East side of Entry Driveway
+    # 2. Central Sunken Reflecting Pool (y: 10..21) - terracotta-red tiled coping rim + white south slab (drone #00/#26)
+    bm_rp = bmesh.new()
+    ac._add_bm_box(bm_rp, (0.0, 10.15, 0.26), (10.4, 0.56, 0.46), 0)
+    ac._add_bm_box(bm_rp, (0.0, 20.85, 0.26), (10.4, 0.56, 0.46), 0)
+    ac._add_bm_box(bm_rp, (-4.92, 15.5, 0.26), (0.56, 10.2, 0.46), 0)
+    ac._add_bm_box(bm_rp, (4.92, 15.5, 0.26), (0.56, 10.2, 0.46), 0)
+    ac._add_bm_box(bm_rp, (0.0, 15.5, 0.32), (9.2, 10.2, 0.10), 1)
+    ac._add_bm_box(bm_rp, (0.0, 9.55, 0.24), (3.8, 0.72, 0.40), 2)  # crisp white stone step/slab on south rim
+    ac.finalize_bmesh(
+        "Entry_ReflectingPool",
+        bm_rp,
+        [mats["Mat_Terracotta_Rim"], mats["Mat_Water_Pond"], mats["Mat_White_Sign"]],
+        col,
+    )
+
+    # 3. Central Parterre / Boxwood Hedge Island (y: 23.5..46.0) + 6 slim red plaques + organic multi-cluster burgundy bush
+    bm_hi = bmesh.new()
+    ac._add_bm_box(bm_hi, (0.0, 34.5, 0.18), (9.4, 22.0, 0.36), 0)
+    ac._add_bm_box(bm_hi, (0.0, 33.8, 0.58), (8.4, 19.2, 0.64), 1)
+    # Row of 6 slim red slogan plaques with subtle gold top header trim
+    for k in range(6):
+        px = -3.0 + k * 1.20
+        ac._add_bm_box(bm_hi, (px, 23.28, 0.54), (0.56, 0.09, 0.52), 2)
+        ac._add_bm_box(bm_hi, (px, 23.22, 0.72), (0.48, 0.03, 0.07), 4)
+    # Organic multi-cluster trimmed dark-burgundy/plum dome shrub (红花檵木 mound, drone #00/#28)
+    rng_sh = random.Random(108)
+    for bx, by, bz, br in (
+        (0.0, 42.6, 1.22, (2.35, 2.25, 1.35)),
+        (-1.45, 42.2, 0.95, (1.55, 1.45, 0.95)),
+        (1.45, 42.2, 0.95, (1.55, 1.45, 0.95)),
+        (0.0, 41.2, 0.92, (1.75, 1.35, 0.92)),
+        (0.0, 43.9, 0.92, (1.75, 1.35, 0.92)),
+        (-1.05, 43.5, 1.02, (1.35, 1.30, 0.92)),
+        (1.05, 43.5, 1.02, (1.35, 1.30, 0.92)),
+    ):
+        ac._add_bm_ico(bm_hi, (bx, by, bz), br, subdivisions=2, mat_idx=3, jitter=0.14, rng=rng_sh)
+    ac.finalize_bmesh(
+        "Entry_HedgeIsland",
+        bm_hi,
+        [
+            mats["Mat_Granite_Beige"], mats["Mat_Foliage_Camphor"],
+            mats["Mat_Bulletin_Red"], mats["Mat_Foliage_Burgundy"], mats["Mat_Gold_Sign"],
+        ],
+        col,
+    )
+
+    # 4. Curving Red-Framed Campus Bulletin Boards along BOTH East and West edges of Entry Plaza (drone #00/#01/#29)
     bm_bb = bmesh.new()
-    for i in range(5):
-        by = 14.0 + i * 7.8
-        bx = 16.5 + math.sin(i * 0.55) * 1.4
-        # Posts
-        ac._add_bm_box(bm_bb, (bx, by - 1.5, 1.15), (0.12, 0.12, 2.3), 0)
-        ac._add_bm_box(bm_bb, (bx, by + 1.5, 1.15), (0.12, 0.12, 2.3), 0)
-        # Red showcase frame + canopy + poster board
-        ac._add_bm_box(bm_bb, (bx, by, 1.55), (0.24, 3.2, 1.45), 0)
-        ac._add_bm_box(bm_bb, (bx, by, 2.36), (0.85, 3.6, 0.14), 0)
-        ac._add_bm_box(bm_bb, (bx - 0.13, by, 1.55), (0.03, 2.9, 1.2), 1)
+    for side in (-1.0, 1.0):
+        for i in range(5):
+            by = 14.0 + i * 7.8
+            bx = side * (16.5 + math.sin(i * 0.55) * 1.4)
+            ac._add_bm_box(bm_bb, (bx, by - 1.5, 1.15), (0.12, 0.12, 2.3), 0)
+            ac._add_bm_box(bm_bb, (bx, by + 1.5, 1.15), (0.12, 0.12, 2.3), 0)
+            ac._add_bm_box(bm_bb, (bx, by, 1.55), (0.24, 3.2, 1.45), 0)
+            ac._add_bm_box(bm_bb, (bx, by, 2.36), (0.85, 3.6, 0.14), 0)
+            ac._add_bm_box(bm_bb, (bx - side * 0.13, by, 1.55), (0.03, 2.9, 1.2), 1)
     ac.finalize_bmesh("Entry_BulletinBoards", bm_bb, [mats["Mat_Bulletin_Red"], mats["Mat_Plaster_White"]], col)
 
     # 5. Stepped Black-Granite Flagpole Plinth + Raised White Motto "永怀梦想  和衷共济"
     fy = 70.7
     bm_fp = bmesh.new()
-    ac._add_bm_box(bm_fp, (0.0, fy, z_p + 0.10), (7.6, 2.1, 0.20), 0)   # lower granite step
-    ac._add_bm_box(bm_fp, (0.0, fy, z_p + 0.38), (6.6, 1.35, 0.52), 0)  # main dark granite plinth
+    ac._add_bm_box(bm_fp, (0.0, fy, z_p + 0.10), (7.6, 2.1, 0.20), 0)
+    ac._add_bm_box(bm_fp, (0.0, fy, z_p + 0.38), (6.6, 1.35, 0.52), 0)
     ac.finalize_bmesh("Plaza_FlagPlinth", bm_fp, [mats["Mat_Granite_Dark"]], col)
 
     ac.create_3d_text(
@@ -374,7 +513,7 @@ def _build_entry_axis_and_plaza(mats: dict, trees: dict, props: dict, col: bpy.t
         col=col,
     )
 
-    # 6. Three Tapered Silver Flagpoles + Waving Flags (Center 18m PRC Red, Left Cyan, Right Yellow)
+    # 6. Three Tapered Silver Flagpoles + Waving Flags
     pole_specs = [
         ("Flagpole_Center", 0.0, 18.0, mats["Mat_Flag_Red"]),
         ("Flagpole_West", -2.35, 15.5, mats["Mat_Flag_Blue"]),
@@ -384,7 +523,6 @@ def _build_entry_axis_and_plaza(mats: dict, trees: dict, props: dict, col: bpy.t
         bm_p = bmesh.new()
         ac._add_bm_cyl(bm_p, (px, fy, z_p + 0.64 + ph * 0.5), 0.095, 0.042, ph, segments=12, mat_idx=0)
         ac._add_bm_ico(bm_p, (px, fy, z_p + 0.64 + ph + 0.12), 0.13, subdivisions=2, mat_idx=1)
-        # Wavy flag cloth extending east (+X)
         fw, fh = (2.88, 1.92) if ph > 16.0 else (2.40, 1.60)
         nx, nz = 12, 6
         z_top = z_p + 0.64 + ph - 0.25
@@ -404,11 +542,11 @@ def _build_entry_axis_and_plaza(mats: dict, trees: dict, props: dict, col: bpy.t
                 f.material_index = 2
         ac.finalize_bmesh(pname, bm_p, [mats["Mat_Stainless_Steel"], mats["Mat_Gold_Sign"], fmat], col, smooth=True)
 
-    # 7. Antique Bronze Multi-Globe Ceremonial Lampposts (11 along entry axis, gate pier & guardhouse roof)
+    # 7. Cream-White Multi-Globe Floral Lampposts (11 along entry axis, gate pier & guardhouse roof)
     lamp_locs = [
-        (-10.7, 0.0, 4.70),   # atop left gate tall pier
-        (20.8, -0.3, 4.22),   # front corner of right guardhouse roof (hero-gate.jpg)
-        (23.0, 0.8, 0.0),     # beside right guardhouse
+        (-10.7, 0.0, 4.70),
+        (20.8, -0.3, 4.22),
+        (23.0, 0.8, 0.0),
         (-14.5, 11.0, z_p),
         (14.5, 11.0, z_p),
         (-14.5, 25.0, z_p),
@@ -421,11 +559,11 @@ def _build_entry_axis_and_plaza(mats: dict, trees: dict, props: dict, col: bpy.t
     for idx, loc in enumerate(lamp_locs, 1):
         ac.place_instance(props["bronze_lamp"], f"Lamp_Entry_{idx:02d}", loc, col)
 
-    # 8. Tall Conical Deodar Cedars flanking U-shaped Flag Plaza (aerial-campus.jpg)
+    # 8. Tall Organic Deodar Cedars flanking Flag Plaza (drone #02/#22)
     cedar_locs = [(-17.0, 62.5), (17.0, 62.5), (-17.2, 74.0), (17.2, 74.0), (-16.8, 84.5), (16.8, 84.5)]
     for idx, (cx, cy) in enumerate(cedar_locs, 1):
-        sc = 1.15 if idx <= 2 else 1.0
-        ac.place_instance(trees["cedar"], f"Tree_Plaza_Cedar_{idx:02d}", (cx, cy, z_p), col, scale=(sc, sc, sc))
+        sc = 1.05 if idx <= 2 else 0.95
+        ac.place_instance(trees["cedar"], f"Tree_Plaza_Cedar_{idx:02d}", (cx, cy, z_p), col, scale=(sc, sc, sc), rot_z=idx * 1.1)
 
 
 def _populate_front_gardens(
@@ -435,18 +573,18 @@ def _populate_front_gardens(
     props: dict,
     col: bpy.types.Collection,
 ) -> None:
-    """Populate SW and SE Heart-Pond Gardens with lotus pads, willows, camphors, and blossoms."""
+    """Populate SW and SE Heart-Pond Gardens with dense West lotus carpet, willows, and lush camphor canopy."""
     rng = random.Random(2026)
 
-    # 1. Pack West Heart Pond with ~130 instanced green lotus pads (aerial-gate.jpg)
-    z_lotus = config.ELEV["water"] + 0.02
+    # 1. Pack West Heart Pond nearly 100% with ~280 instanced green lotus pads (drone #00/#28/#33)
+    z_lotus = config.ELEV["water"] + 0.025
     lotus_count = 0
-    for _ in range(420):
+    for _ in range(950):
         lx = rng.uniform(-62.0, -26.0)
         ly = rng.uniform(9.5, 39.5)
         if _point_in_poly(lx, ly, west_pts):
             lotus_count += 1
-            sc = rng.uniform(0.75, 1.45)
+            sc = rng.uniform(0.85, 1.65)
             ac.place_instance(
                 props["lotus_pad"],
                 f"Lotus_West_{lotus_count:03d}",
@@ -455,7 +593,7 @@ def _populate_front_gardens(
                 scale=(sc, sc, 1.0),
                 rot_z=rng.uniform(0, 6.28),
             )
-            if lotus_count >= 135:
+            if lotus_count >= 280:
                 break
 
     # 2. Weeping willows around both heart pond banks
@@ -467,31 +605,37 @@ def _populate_front_gardens(
         sc = rng.uniform(0.95, 1.25)
         ac.place_instance(trees["willow"], f"Tree_Willow_{i:02d}", (wx, wy, 0.02), col, scale=(sc, sc, sc), rot_z=rng.uniform(0, 6.28))
 
-    # 3. Delicate flowering accent trees tucked deeper in gardens (replace giant white blobs behind gate wall with lush green camphors)
+    # 3. Delicate flowering accent trees tucked deeper in gardens
     blossom_locs = [(-29.0, 44.5), (29.5, 44.5), (44.0, 48.0)]
     for i, (bx, by) in enumerate(blossom_locs, 1):
         sc = rng.uniform(0.82, 1.0)
         ac.place_instance(trees["blossom"], f"Tree_Blossom_{i:02d}", (bx, by, 0.02), col, scale=(sc, sc, sc), rot_z=rng.uniform(0, 6.28))
 
-    # 4. Lush dense camphor trees behind gate wall, around both heart ponds & along Beihuan Road
+    # 4. Dense mature broadleaf camphor canopy around East & West Heart Ponds (drone #24/#26/#29)
     camphor_locs = [
         (-25.5, 4.8), (-19.5, 6.8), (-13.5, 7.2),
         (-63.0, 45.0), (-53.0, 47.0), (-41.0, 48.0), (-31.0, 51.0), (-64.0, 5.0),
         (-65.0, 26.0), (-26.5, 24.0), (-48.0, 54.0), (-36.0, 56.0),
+        # Dense canopy shading East Heart Pond south & west banks (drone #24/#29)
         (26.0, 52.0), (38.0, 50.0), (52.0, 49.0), (64.0, 47.0), (72.5, 44.0),
-        (28.0, 4.5), (72.0, 4.0), (45.0, 55.0), (60.0, 56.0), (-55.0, 55.0),
-        (74.0, 26.0), (26.5, 25.0), (68.0, 52.0), (34.0, 56.0),
+        (28.0, 4.5), (36.0, 4.2), (44.0, 3.8), (58.0, 4.0), (66.0, 4.5), (72.0, 4.0),
+        (27.5, 11.5), (27.0, 19.5), (26.5, 28.0), (28.5, 38.0), (32.0, 44.0),
+        (45.0, 55.0), (60.0, 56.0), (-55.0, 55.0), (74.0, 26.0), (68.0, 52.0), (34.0, 56.0),
     ]
+    # Round trimmed shrubs along low curved red-brick perimeter wall west of Sign Wall (drone #00/#27)
+    for sx in range(-64, -24, 4):
+        ac.place_instance(trees["shrub_round"], f"Shrub_WestWall_{abs(sx)}", (float(sx), -1.0, 0.02), col, scale=(1.1, 1.1, 1.0))
+
     # Boulevard street trees along extended Beihuan Road north & south sidewalks
     for sx in range(-280, 200, 14):
-        if -26 <= sx <= 26:
+        if -28 <= sx <= 28:
             continue
         camphor_locs.append((float(sx), -6.5))
     for sx in range(-280, 200, 16):
-        camphor_locs.append((float(sx), -41.0))
+        camphor_locs.append((float(sx), -43.0))
 
     for i, (cx, cy) in enumerate(camphor_locs, 1):
-        sc = rng.uniform(0.90, 1.25)
+        sc = rng.uniform(0.95, 1.30)
         ac.place_instance(trees["camphor"], f"Tree_Camphor_Z1_{i:02d}", (cx, cy, 0.02), col, scale=(sc, sc, sc), rot_z=rng.uniform(0, 6.28))
 
 
@@ -499,11 +643,17 @@ def build_zone_gate_plaza(mats: dict, trees: dict, props: dict) -> bpy.types.Col
     """Build Zone 1: Ground, Beihuan Road, Main Gate, Twin Heart Ponds, and U-Flag Plaza."""
     col = ac.get_or_create_collection("Z1_Gate_And_Plaza")
 
-    # Twin symmetrical heart-shaped ponds (calibrated to yonghe_north_z18_grid.jpg)
-    _, west_pts = _build_heart_pond("Pond_Heart_West", cx=-44.5, cy=24.5, rx=17.5, ry=15.0, rot_deg=-8.0, mats=mats, col=col)
-    _, east_pts = _build_heart_pond("Pond_Heart_East", cx=51.0, cy=22.0, rx=20.0, ry=16.5, rot_deg=6.0, mats=mats, col=col)
+    # Twin symmetrical heart-shaped ponds (West: dense lotus; East: green water + NW boardwalk railing)
+    _, west_pts = _build_heart_pond(
+        "Pond_Heart_West", cx=-44.5, cy=24.5, rx=17.5, ry=15.0, rot_deg=-8.0,
+        mats=mats, col=col, water_mat_key="Mat_Water_Pond", add_nw_railing=False,
+    )
+    _, east_pts = _build_heart_pond(
+        "Pond_Heart_East", cx=51.0, cy=22.0, rx=20.0, ry=16.5, rot_deg=6.0,
+        mats=mats, col=col, water_mat_key="Mat_Water_EastPond", add_nw_railing=True,
+    )
 
-    # Wide muted suburban horizon plane far below campus/roads to eliminate ocean-void edges
+    # Wide muted suburban horizon plane far below campus/roads
     ac.create_box("Horizon_Ground", (-50.0, 230.0, -1.65), (4200.0, 4200.0, 0.5), mats["Mat_Lawn_Grass"], col)
     _build_ground_with_pond_cutouts(west_pts, east_pts, mats, col)
     _build_beihuan_road(mats, col)

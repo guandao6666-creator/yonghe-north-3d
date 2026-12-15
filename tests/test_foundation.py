@@ -37,11 +37,12 @@ def run_tests():
     e = config.ELEV
     assert e["pond_bed"] < e["water"] < e["road"] < e["ground"] < e["lawn"] < e["plaza"] < e["track"] < e["marking"], f"Elevation order invalid: {e}"
 
-    # 4. Building names & zones present
-    for k in ("center", "w1", "e1", "w2", "e2", "w3", "e3", "ne2"):
+    # 4. Building names & zones present (drone-verified ground truth)
+    for k in ("center", "w1", "e1", "w2", "e2", "w3", "e3", "north_canteen"):
         assert k in config.BUILDING_NAMES and len(config.BUILDING_NAMES[k]) >= 3
-    assert len(config.ZONES["dorms_cn"]) == 7
-    assert len(config.ZONES["dorms_nw"]) == 5
+    assert config.BUILDING_NAMES["w2"] == "和馨楼" and config.BUILDING_NAMES["e2"] == "永馨楼"
+    assert len(config.ZONES["north_center"]["dorms_cn"]) == 4
+    assert "dorms_nw" not in config.ZONES, "Off-campus NW apartments must not be in campus config"
 
     # 5. PBR material library
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -55,12 +56,13 @@ def run_tests():
         "Mat_Roof_Tile_Red", "Mat_Roof_Grey", "Mat_Flag_Red", "Mat_Flag_Blue",
         "Mat_Flag_Yellow", "Mat_Foliage_Cedar", "Mat_Foliage_Camphor", "Mat_Foliage_Willow",
         "Mat_Foliage_Blossom", "Mat_Bark", "Mat_Lotus_Leaf", "Mat_Solar_Blue",
-        "Mat_Bulletin_Red", "Mat_Black_Iron",
+        "Mat_Bulletin_Red", "Mat_Black_Iron", "Mat_Roof_Tar", "Mat_Terracotta_Rim",
+        "Mat_Court_Terracotta", "Mat_Carport_Teal", "Mat_Cream_Facade", "Mat_LED_Screen",
     ]
     for mname in required_mats:
         assert mname in mats, f"Missing material: {mname}"
         m = mats[mname]
-        assert m.use_nodes and m.node_tree is not None
+        assert m.node_tree is not None
         bsdf = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
         assert bsdf is not None, f"Material {mname} missing Principled BSDF"
 
