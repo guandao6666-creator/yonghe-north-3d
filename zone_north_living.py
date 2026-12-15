@@ -45,6 +45,7 @@ def _build_flat_dorm_bar(
         roof_mat,                       # 7
         mats["Mat_Roof_Blue"],          # 8
         mats["Mat_Concrete_Light"],     # 9
+        mats["Mat_AC_White"],           # 10
     ]
     bm = bmesh.new()
     w = x_max - x_min
@@ -95,6 +96,8 @@ def _build_flat_dorm_bar(
                 ac._add_framed_window(bm, (bmx, y_min + balc_d - 0.06, zf + 1.55), min(bay_w * 0.62, 2.3), 2.05, "SOUTH", 4, 5, 6, cols=2, rows=2)
                 if abs(bmx - cx) > 3.5:
                     ac._add_framed_window(bm, (bmx, y_max + 0.03, zf + 1.75), min(bay_w * 0.54, 2.0), 1.55, "NORTH", 4, 5, 6, cols=2, rows=2)
+                    if fl >= 1 and b % 2 == 0:
+                        ac._add_bm_box(bm, (bmx, y_max + 0.24, zf + 0.42), (0.82, 0.34, 0.54), 10)
         else:
             # Uniform horizontal window bands for Building C4 cream institutional block (drone #07)
             for b in range(n_bays):
@@ -129,9 +132,13 @@ def _build_flat_dorm_bar(
 
     obj = ac.finalize_bmesh(name, bm, mat_list, col)
 
-    # Instanced rooftop stainless water tank unit (drone #06/#07/#17)
+    # Instanced rooftop stainless water tank unit + solar water heater arrays (contact_sheet_3 #20-#23)
     tank_idx += 1
     ac.place_instance(props["water_tank"], f"RoofTank_{tank_idx:02d}", (cx - 7.5, cy, total_h + 0.24), col)
+    for si, sx_off in enumerate((-16.0, -11.5, 8.5, 13.5), 1):
+        sx = cx + sx_off
+        if x_min + 3.0 < sx < x_max - 11.0:
+            ac.place_instance(props["solar_heater"], f"{name}_Solar_{si:02d}", (sx, y_min + 3.6, total_h + 0.24), col)
     return obj, tank_idx
 
 
@@ -305,10 +312,7 @@ def _build_south_canteen(mats: dict, props: dict, col: bpy.types.Collection) -> 
         col,
     )
 
-    # Row of blue solar collector panels along South roof parapet (drone #05)
-    for k in range(12):
-        sx = x1 + 4.0 + (w - 8.0) * (k / 11.0)
-        ac.place_instance(props["solar_heater"], f"Canteen_Solar_{k+1:02d}", (sx, y1 + 3.5, h + 0.24), col)
+    # Note: South Canteen has a clean weathered flat roof with exhaust fans (removed protruding blue roof prisms)
     return obj
 
 
@@ -444,21 +448,22 @@ def _build_north_canteen_rishang(mats: dict, col: bpy.types.Collection) -> bpy.t
     return obj
 
 
-def _build_parking_carport_and_annex(mats: dict, col: bpy.types.Collection) -> None:
-    """Build Staff Parking Lot + Curved Cyan-Teal Carport (south of South Canteen),
-    Middle 2F Red-Brick Annex (between South & North Canteens), and East Side Gate + Kiosk (drone #12/#13/#18)."""
+def _build_parking_carport_and_annex(mats: dict, trees: dict, props: dict, col: bpy.types.Collection) -> None:
+    """Build Dark-Asphalt Staff Parking Lot with parked cars + Curved Teal Carport with e-bikes,
+    East wall tree screen, Middle 2F Red-Brick Annex, and East Side Gate + Kiosk (drone #12/#13/#18)."""
     ne = config.ZONES["ne_halls"]
     z_p = config.ELEV["plaza"]
     z_m = config.ELEV["marking"]
 
-    # 1. Staff Parking Lot + Curved Translucent Teal Corrugated Carport (drone #12/#13/#30)
+    # 1. Dark-Asphalt Staff Parking Lot + Curved Translucent Teal Corrugated Carport (drone #12/#13/#30)
     px1, py1, px2, py2 = config.bbox_px_to_m(*ne["parking_lot_px"])
     cx1, cy1, cx2, cy2 = config.bbox_px_to_m(*ne["carport_px"])
     bm_pk = bmesh.new()
-    # Concrete parking lot surface + painted white parking stalls
+    # Dark weathered asphalt parking lot surface + crisp painted white parking stalls
     ac._add_bm_box(bm_pk, (0.5 * (px1 + px2), 0.5 * (py1 + py2), z_p - 0.03), (px2 - px1, py2 - py1, 0.06), 0)
     for sy in range(int(py1 + 3), int(py2 - 3), 3):
-        ac._add_bm_box(bm_pk, (cx1 - 8.5, float(sy), z_m - 0.01), (5.2, 0.10, 0.01), 1)
+        ac._add_bm_box(bm_pk, (cx1 - 8.5, float(sy), z_m - 0.01), (5.2, 0.10, 0.006), 1)
+        ac._add_bm_box(bm_pk, (px1 + 5.5, float(sy), z_m - 0.01), (5.2, 0.10, 0.006), 1)
     # Curved cyan-teal corrugated carport canopy along east edge (multi-segment arched roof + steel posts)
     ccx = 0.5 * (cx1 + cx2)
     ccy = 0.5 * (cy1 + cy2)
@@ -483,12 +488,29 @@ def _build_parking_carport_and_annex(mats: dict, col: bpy.types.Collection) -> N
         "NE_Parking_Carport",
         bm_pk,
         [
-            mats["Mat_Concrete_Light"], mats["Mat_White_Sign"],
+            mats["Mat_Asphalt"], mats["Mat_White_Sign"],
             mats["Mat_Carport_Teal"], mats["Mat_Stainless_Steel"],
             mats["Mat_Plaster_White"], mats["Mat_Roof_Tile_Red"],
         ],
         col,
     )
+
+    # Parked staff cars aligned cleanly in asphalt stalls + e-bikes tucked under teal carport
+    car_keys = ("car_white", "car_silver", "car_dark")
+    c_idx = 0
+    for idx_s, sy in enumerate(range(int(py1 + 5), int(py2 - 5), 6)):
+        c_idx += 1
+        ac.place_instance(props[car_keys[idx_s % 3]], f"NE_ParkedCar_{c_idx:02d}", (cx1 - 8.5, float(sy), z_p), col, rot_z=math.pi * 0.5)
+        if idx_s % 2 == 0:
+            c_idx += 1
+            ac.place_instance(props[car_keys[(idx_s + 1) % 3]], f"NE_ParkedCar_{c_idx:02d}", (px1 + 5.5, float(sy), z_p), col, rot_z=-math.pi * 0.5)
+    for bi, by in enumerate(range(int(cy1 + 3), int(cy2 - 2), 2), 1):
+        ac.place_instance(props["ebike"], f"NE_CarportEBike_{bi:02d}", (ccx, float(by), z_p), col, rot_z=math.pi * 0.5)
+    # East perimeter wall trees bordering parking lot
+    rng_ep = random.Random(418)
+    for ti, ty in enumerate(range(int(py1 + 6), int(py2 - 4), 10), 1):
+        sc = rng_ep.uniform(0.95, 1.25)
+        ac.place_instance(trees["camphor"], f"Tree_EastParking_{ti:02d}", (px2 + 2.2, float(ty), 0.02), col, scale=(sc, sc, sc), rot_z=rng_ep.uniform(0, 6.28))
 
     # 2. Middle 2F E-W Red-Brick Annex (between South & North Canteens) + East Side Gate Kiosk (drone #11/#18)
     ax1, ay1, ax2, ay2 = config.bbox_px_to_m(*ne["ne_middle_annex_px"])
@@ -543,7 +565,7 @@ def build_zone_north_living(mats: dict, trees: dict, props: dict) -> tuple[bpy.t
     nc = config.ZONES["north_center"]
 
     # 1. Staff Parking Lot + Curved Teal Carport + Middle 2F Annex + East Side Gate
-    _build_parking_carport_and_annex(mats, col_ne)
+    _build_parking_carport_and_annex(mats, trees, props, col_ne)
 
     # 2. NE1 South Canteen & NE2 North Canteen (日上餐饮)
     _build_south_canteen(mats, props, col_ne)
@@ -668,18 +690,60 @@ def build_zone_north_living(mats: dict, trees: dict, props: dict) -> tuple[bpy.t
         col_dorm,
     )
 
-    # 9. Boulevard & Boundary Camphor Trees (strictly clear of Canteens, Shop_History_Hall, Dorms & Central Avenue!)
+    # 9. Central Spine Raised Granite Planter Beds + Boulevard Trees + Campus Lampposts (satellite / drone #12)
+    bm_pl = bmesh.new()
     rng = random.Random(505)
     t_idx = 0
-    for ty in range(215, 375, 14):
-        # East side of Central Avenue (strictly clear of road & canteen west facades)
+    for idx_t, ty in enumerate(range(215, 375, 14), 1):
+        # Raised granite-curb rectangular planter bed with lush lawn soil around each Central Avenue tree
+        ac._add_bm_box(bm_pl, (4.5, float(ty), 0.16), (3.4, 6.2, 0.32), 0)
+        ac._add_bm_box(bm_pl, (4.5, float(ty), 0.30), (2.9, 5.7, 0.12), 1)
         t_idx += 1
-        sc = rng.uniform(0.90, 1.15)
-        ac.place_instance(trees["camphor"], f"Tree_Living_{t_idx:02d}", (4.5, float(ty), 0.02), col_dorm, scale=(sc, sc, sc), rot_z=rng.uniform(0, 6.28))
+        sc = rng.uniform(0.95, 1.22)
+        ac.place_instance(trees["camphor"], f"Tree_Living_{t_idx:02d}", (4.5, float(ty), 0.30), col_dorm, scale=(sc, sc, sc), rot_z=rng.uniform(0, 6.28))
+        ac.place_instance(trees["shrub_round"], f"Shrub_Spine_{idx_t:02d}a", (4.5, float(ty) - 2.1, 0.25), col_dorm, scale=(0.75, 0.75, 0.65))
+        ac.place_instance(trees["shrub_round"], f"Shrub_Spine_{idx_t:02d}b", (4.5, float(ty) + 2.1, 0.25), col_dorm, scale=(0.75, 0.75, 0.65))
+        if idx_t % 2 == 1:
+            ac.place_instance(props["bronze_lamp"], f"Lamp_Spine_{idx_t:02d}", (1.8, float(ty) + 7.0, config.ELEV["plaza"]), col_dorm)
+    ac.finalize_bmesh("Central_Spine_Planters", bm_pl, [mats["Mat_Granite_Beige"], mats["Mat_Lawn_Grass"]], col_dorm)
     # West-side boulevard trees tucked cleanly in wide open courtyard gaps (skip narrow Shop-to-Dorm1 gap!)
     for ty_gap in (207.0, 279.5, 317.5, 353.0):
         t_idx += 1
-        sc = rng.uniform(0.88, 1.10)
+        sc = rng.uniform(0.90, 1.15)
         ac.place_instance(trees["camphor"], f"Tree_Living_{t_idx:02d}", (-14.5, ty_gap, 0.02), col_dorm, scale=(sc, sc, sc), rot_z=rng.uniform(0, 6.28))
+
+    # 10. Subtle Low-Poly Surrounding Urban Context (strictly outside perimeter walls so horizon views look grounded)
+    col_ctx = ac.get_or_create_collection("Z5_Exterior_Context")
+    bm_ctx = bmesh.new()
+    # Surrounding perimeter asphalt roads (West & East urban lanes)
+    ac._add_bm_box(bm_ctx, (wx0 - 9.0, 145.0, config.ELEV["road"] - 0.14), (14.0, 340.0, 0.28), 0)
+    ac._add_bm_box(bm_ctx, (wx1 + 10.0, 225.0, config.ELEV["road"] - 0.14), (16.0, 480.0, 0.28), 0)
+    # Low-poly muted residential / school context massing outside West, North, and East boundaries
+    ctx_blocks = [
+        # West off-campus low-rise residential blocks (strictly x < -198)
+        (-222.0, 65.0, 28.0, 16.0, 14.0, 2), (-222.0, 115.0, 28.0, 16.0, 14.0, 2),
+        (-222.0, 175.0, 28.0, 18.0, 16.0, 1), (-222.0, 235.0, 30.0, 16.0, 14.0, 2),
+        # NW & North off-campus residential apartment blocks (strictly north of stepped north wall)
+        (-135.0, 330.0, 48.0, 15.0, 18.0, 1), (-135.0, 368.0, 48.0, 15.0, 18.0, 1),
+        (-45.0, 412.0, 52.0, 16.0, 18.0, 1), (40.0, 482.0, 55.0, 16.0, 18.0, 1),
+        # East neighbor school / urban buildings (strictly x > 100)
+        (125.0, 65.0, 34.0, 16.0, 15.0, 1), (125.0, 130.0, 34.0, 16.0, 15.0, 1),
+        (125.0, 210.0, 36.0, 18.0, 15.0, 1), (125.0, 305.0, 36.0, 18.0, 18.0, 1),
+        (125.0, 395.0, 36.0, 16.0, 18.0, 1),
+    ]
+    for bx, by, bw, bd, bh, rmat in ctx_blocks:
+        ac._add_bm_box(bm_ctx, (bx, by, bh * 0.5), (bw, bd, bh), 1)
+        ac._add_bm_box(bm_ctx, (bx, by, bh + 0.15), (bw - 0.5, bd - 0.5, 0.30), rmat)
+    ac.finalize_bmesh(
+        "Exterior_Urban_Context",
+        bm_ctx,
+        [mats["Mat_Asphalt"], mats["Mat_Context_Wall"], mats["Mat_Roof_Blue"]],
+        col_ctx,
+    )
+    # Distant outer treeline belt framing horizon along West & East roads
+    for ti, ty in enumerate(range(15, 290, 22), 1):
+        ac.place_instance(trees["camphor"], f"Ctx_Tree_W_{ti:02d}", (wx0 - 18.5, float(ty), 0.02), col_ctx, scale=(1.2, 1.2, 1.2), rot_z=ti * 1.1)
+    for ti, ty in enumerate(range(15, 440, 24), 1):
+        ac.place_instance(trees["camphor"], f"Ctx_Tree_E_{ti:02d}", (wx1 + 21.0, float(ty), 0.02), col_ctx, scale=(1.2, 1.2, 1.2), rot_z=ti * 1.7)
 
     return col_ne, col_dorm

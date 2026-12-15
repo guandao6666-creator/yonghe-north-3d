@@ -205,44 +205,42 @@ def _build_beihuan_road(mats: dict, col: bpy.types.Collection) -> None:
         ac._add_bm_box(bm, (sr["x_min"] + mw * 0.5, my, z_rd + 0.14), (mw, 1.8, 0.28), 4)
         ac._add_bm_box(bm, (28.0 + me * 0.5, my, z_rd + 0.14), (me, 1.8, 0.28), 4)
 
-    # Double yellow center divider (broken across gate yellow box [-16, +16])
+    # Double yellow center divider (flush on asphalt, broken across gate yellow box [-16, +16])
     for sx0, sx1 in ((sr["x_min"] + 4.0, -16.5), (16.5, sr["x_max"] - 4.0)):
         seg_c, seg_w = 0.5 * (sx0 + sx1), sx1 - sx0
-        ac._add_bm_box(bm, (seg_c, ry_c - 0.18, z_rd + 0.02), (seg_w, 0.15, 0.02), 2)
-        ac._add_bm_box(bm, (seg_c, ry_c + 0.18, z_rd + 0.02), (seg_w, 0.15, 0.02), 2)
+        ac._add_bm_box(bm, (seg_c, ry_c - 0.18, z_rd + 0.003), (seg_w, 0.15, 0.004), 2)
+        ac._add_bm_box(bm, (seg_c, ry_c + 0.18, z_rd + 0.003), (seg_w, 0.15, 0.004), 2)
 
-    # Dashed white lane lines
+    # Dashed white lane lines (flush on asphalt)
     for ly in (ry_c - 4.6, ry_c + 4.6):
         x = sr["x_min"] + 6.0
         while x < sr["x_max"] - 6.0:
             if not (-26.0 <= x <= 26.0):
-                ac._add_bm_box(bm, (x, ly, z_rd + 0.02), (5.5, 0.14, 0.02), 3)
+                ac._add_bm_box(bm, (x, ly, z_rd + 0.003), (5.5, 0.14, 0.004), 3)
             x += 12.0
 
-    # Large yellow diagonal crosshatch grid box on the main road in front of the gate (drone #25/#27)
+    # Large yellow diagonal crosshatch grid box flush on main road in front of gate (zero floating shadow)
     box_w, box_d = 30.0, 17.0
-    # Outer yellow rectangle border
-    ac._add_bm_box(bm, (0.0, ry_c + box_d * 0.5, z_rd + 0.022), (box_w, 0.22, 0.016), 2)
-    ac._add_bm_box(bm, (0.0, ry_c - box_d * 0.5, z_rd + 0.022), (box_w, 0.22, 0.016), 2)
-    ac._add_bm_box(bm, (-box_w * 0.5, ry_c, z_rd + 0.022), (0.22, box_d, 0.016), 2)
-    ac._add_bm_box(bm, (box_w * 0.5, ry_c, z_rd + 0.022), (0.22, box_d, 0.016), 2)
-    # Crisp diagonal yellow crosshatch stripes inside box
+    ac._add_bm_box(bm, (0.0, ry_c + box_d * 0.5, z_rd + 0.003), (box_w, 0.22, 0.004), 2)
+    ac._add_bm_box(bm, (0.0, ry_c - box_d * 0.5, z_rd + 0.003), (box_w, 0.22, 0.004), 2)
+    ac._add_bm_box(bm, (-box_w * 0.5, ry_c, z_rd + 0.003), (0.22, box_d, 0.004), 2)
+    ac._add_bm_box(bm, (box_w * 0.5, ry_c, z_rd + 0.003), (0.22, box_d, 0.004), 2)
     for k in range(-9, 10):
         ox = k * 2.2
         if abs(ox) < box_w * 0.42:
-            ac._add_bm_box(bm, (ox, ry_c, z_rd + 0.024), (0.18, box_d * 0.92, 0.014), 2, rot_euler=(0, 0, math.radians(38)))
-            ac._add_bm_box(bm, (ox, ry_c, z_rd + 0.025), (0.18, box_d * 0.92, 0.014), 2, rot_euler=(0, 0, math.radians(-38)))
+            ac._add_bm_box(bm, (ox, ry_c, z_rd + 0.0035), (0.18, box_d * 0.92, 0.004), 2, rot_euler=(0, 0, math.radians(38)))
+            ac._add_bm_box(bm, (ox, ry_c, z_rd + 0.004), (0.18, box_d * 0.92, 0.004), 2, rot_euler=(0, 0, math.radians(-38)))
 
-    # Flanking wide white zebra crosswalks West (x=-21) & East (x=+21) of the yellow box
+    # Flanking wide white zebra crosswalks West (x=-21) & East (x=+21) flush on road
     for cw_x in (-21.0, 21.0):
         for s in range(-8, 9):
-            ac._add_bm_box(bm, (cw_x, ry_c + s * 1.05, z_rd + 0.024), (4.6, 0.48, 0.014), 3)
+            ac._add_bm_box(bm, (cw_x, ry_c + s * 1.05, z_rd + 0.0035), (4.6, 0.48, 0.004), 3)
 
     # Exposed dark asphalt gate forecourt apron (Z_top = +0.02)
     ac._add_bm_box(bm, (0.0, -5.8, -0.07), (52.0, 9.6, 0.18), 0)
-    # Yellow diagonal crosshatch markings on forecourt apron (Z_top = +0.036)
+    # Flush yellow diagonal crosshatch markings on forecourt apron
     for i in range(-10, 11):
-        ac._add_bm_box(bm, (i * 1.4, -8.8, 0.028), (0.14, 1.8, 0.016), 2, rot_euler=(0, 0, math.radians(35)))
+        ac._add_bm_box(bm, (i * 1.4, -9.2, 0.022), (0.14, 1.8, 0.004), 2, rot_euler=(0, 0, math.radians(35)))
 
     ac.finalize_bmesh(
         "Beihuan_Road",
@@ -277,7 +275,7 @@ def _build_beihuan_road(mats: dict, col: bpy.types.Collection) -> None:
 def _build_main_gate(mats: dict, props: dict, col: bpy.types.Collection) -> None:
     """Build Yonghe High School's iconic modern granite sign wall, retractable scissor gate,
     Π-shaped stone sphere forecourt, and cantilevered diagonal-fin guardhouse (drone #00/#25-#27)."""
-    # 1. Left Sign Wall: stepped beige-granite wall + taller inner gate pier with flared toe
+    # 1. Left Sign Wall: stepped beige-granite wall + taller inner gate pier with smooth concave curved step-down
     bm_wall = bmesh.new()
     ac._add_bm_box(bm_wall, (-17.6, 0.0, 0.25), (11.5, 1.05, 0.50), 1)
     ac._add_bm_box(bm_wall, (-17.6, 0.0, 1.75), (11.2, 0.86, 2.50), 0)
@@ -285,21 +283,30 @@ def _build_main_gate(mats: dict, props: dict, col: bpy.types.Collection) -> None
     ac._add_bm_box(bm_wall, (-10.7, 0.0, 0.25), (2.8, 1.25, 0.50), 1)
     ac._add_bm_box(bm_wall, (-10.7, 0.0, 2.50), (2.6, 1.08, 4.10), 0)
     ac._add_bm_box(bm_wall, (-10.7, 0.0, 4.65), (2.8, 1.22, 0.20), 0)
-    ac._add_bm_box(bm_wall, (-8.9, 0.0, 0.48), (1.1, 0.96, 0.96), 0)
-    ac._add_bm_box(bm_wall, (-9.15, 0.0, 1.15), (0.6, 0.96, 0.50), 0)
+    # Smooth concave quarter-arc step-down wing into the retractable gate (x: -9.4 .. -8.2, gate.jpg)
+    n_arc = 10
+    for k in range(n_arc):
+        u0 = k / n_arc
+        u1 = (k + 1) / n_arc
+        um = 0.5 * (u0 + u1)
+        sx = -9.4 + um * 1.25
+        # Concave curve dropping from z=2.35 down to z=0.45
+        h_k = 0.45 + 1.90 * ((1.0 - um) ** 2.2)
+        ac._add_bm_box(bm_wall, (sx, 0.0, h_k * 0.5), (1.25 / n_arc + 0.02, 0.94, h_k), 0)
     ac.finalize_bmesh("Gate_SignWall", bm_wall, [mats["Mat_Granite_Beige"], mats["Mat_Granite_Dark"]], col)
 
-    # Raised 3D Gold Calligraphy: 固始永和高级中学 + 姜春云题 (both front & inner faces)
+    # Raised 3D Gold Calligraphy: 固始永和高级中学 + 姜春云题 (spanning full wall width, gate.jpg)
     ac.create_3d_text(
         "Gate_Text_Title",
         config.SIGNAGE_TEXT["gate_title"],
         "calligraphy",
-        size=1.08,
+        size=1.22,
         extrude=0.06,
-        location=(-17.6, -0.45, 1.92),
+        location=(-17.6, -0.45, 1.94),
         rotation_deg=(90.0, 0.0, 0.0),
         mat=mats["Mat_Gold_Sign"],
         col=col,
+        spacing=1.08,
     )
     ac.create_3d_text(
         "Gate_Text_Signature",
@@ -307,7 +314,7 @@ def _build_main_gate(mats: dict, props: dict, col: bpy.types.Collection) -> None
         "calligraphy",
         size=0.52,
         extrude=0.06,
-        location=(-14.3, -0.46, 0.98),
+        location=(-14.1, -0.46, 0.98),
         rotation_deg=(90.0, 0.0, 0.0),
         mat=mats["Mat_Gold_Sign"],
         col=col,
@@ -316,12 +323,13 @@ def _build_main_gate(mats: dict, props: dict, col: bpy.types.Collection) -> None
         "Gate_Text_Title_Inner",
         config.SIGNAGE_TEXT["gate_title"],
         "calligraphy",
-        size=1.08,
+        size=1.22,
         extrude=0.06,
-        location=(-17.6, 0.45, 1.92),
+        location=(-17.6, 0.45, 1.94),
         rotation_deg=(90.0, 0.0, 180.0),
         mat=mats["Mat_Gold_Sign"],
         col=col,
+        spacing=1.08,
     )
 
     # 2. Silver Stainless-Steel Retractable Scissor Gate (x in [-8.2, +8.8], ~17 m)
@@ -370,15 +378,9 @@ def _build_main_gate(mats: dict, props: dict, col: bpy.types.Collection) -> None
     # Signature diagonal cantilevered structural fins (west + front corner)
     ac._add_bm_box(bm_gh, (10.4, 2.7, 2.15), (0.55, 1.15, 4.15), 0, rot_euler=(0.0, math.radians(-34.0), 0.0))
     ac._add_bm_box(bm_gh, (10.6, -0.3, 2.15), (0.48, 0.55, 4.05), 0, rot_euler=(0.0, math.radians(-30.0), 0.0))
-    # Recessed glazed security office windows
-    ac._add_framed_window(bm_gh, (15.8, -0.72, 1.95), 6.2, 1.95, "SOUTH", 2, 3, 4, cols=4, rows=2)
-    ac._add_framed_window(bm_gh, (11.28, 2.7, 1.95), 4.2, 1.95, "WEST", 2, 3, 4, cols=3, rows=2)
-    # Illuminated red LED ticker banner + low horizontal red-and-white standing notice board on asphalt (drone #26/#27)
-    ac._add_bm_box(bm_gh, (15.8, -0.76, 3.15), (5.4, 0.08, 0.32), 5)
-    ac._add_bm_box(bm_gh, (16.4, -3.1, 0.92), (2.5, 0.12, 1.05), 5)
-    ac._add_bm_box(bm_gh, (16.4, -3.17, 1.24), (2.25, 0.03, 0.22), 7)
-    ac._add_bm_box(bm_gh, (15.3, -3.1, 0.45), (0.08, 0.08, 0.90), 2)
-    ac._add_bm_box(bm_gh, (17.5, -3.1, 0.45), (0.08, 0.08, 0.90), 2)
+    # Recessed glazed security office windows (clean granite facade, no overlapping red bars — gate.jpg)
+    ac._add_framed_window(bm_gh, (15.8, -0.72, 1.95), 6.4, 2.05, "SOUTH", 2, 3, 4, cols=4, rows=2)
+    ac._add_framed_window(bm_gh, (11.28, 2.7, 1.95), 4.2, 2.05, "WEST", 2, 3, 4, cols=3, rows=2)
     # Tall steel utility pole outside SE gate fence (drone #26/#27)
     ac._add_bm_cyl(bm_gh, (28.5, -5.2, 7.5), 0.24, 0.12, 15.0, segments=10, mat_idx=2)
     ac._add_bm_box(bm_gh, (28.5, -5.2, 13.8), (3.2, 0.14, 0.14), 2)
@@ -395,19 +397,19 @@ def _build_main_gate(mats: dict, props: dict, col: bpy.types.Collection) -> None
         col,
     )
 
-    # 4. Security Bollards (16) + Π-shaped 3-sided grid of Spherical Stone Bollards (drone #25/#27)
+    # 4. Front Row Stainless Security Bollards (16, road edge y=-8.2) + Rear Row Granite Stone Spheres (y=-6.4, zero clumping — gate.jpg)
     for i in range(16):
-        bx = -11.5 + i * 1.55
-        ac.place_instance(props["bollard"], f"Gate_Bollard_{i+1:02d}", (bx, -6.8, 0.02), col)
+        bx = -12.0 + i * 1.60
+        ac.place_instance(props["bollard"], f"Gate_Bollard_{i+1:02d}", (bx, -8.2, 0.02), col)
 
     sphere_locs: list[tuple[float, float]] = []
-    # Continuous E-W line along road edge of forecourt
-    for i in range(15):
-        sphere_locs.append((-11.9 + i * 1.70, -8.3))
-    # Two perpendicular N-S lines flanking central gate lane (Π-shape)
-    for sy in (-6.8, -5.3, -3.8, -2.3):
-        sphere_locs.append((-11.9, sy))
-        sphere_locs.append((11.9, sy))
+    # Evenly spaced rear row of stone spheres behind the stainless bollards
+    for i in range(13):
+        sphere_locs.append((-11.4 + i * 1.90, -6.4))
+    # Two clean N-S flanking lines (strictly clear of the rear row, no corner clumping)
+    for sy in (-4.6, -2.8):
+        sphere_locs.append((-11.4, sy))
+        sphere_locs.append((11.4, sy))
     for idx, (sx, sy) in enumerate(sphere_locs, 1):
         ac.place_instance(props["stone_sphere"], f"Gate_Sphere_{idx:02d}", (sx, sy, 0.02), col)
 
@@ -450,27 +452,15 @@ def _build_entry_axis_and_plaza(mats: dict, trees: dict, props: dict, col: bpy.t
         col,
     )
 
-    # 3. Central Parterre / Boxwood Hedge Island (y: 23.5..46.0) + 6 slim red plaques + organic multi-cluster burgundy bush
+    # 3. Central Sculpted Boxwood Parterre Island (y: 23.5..46.0) + horizontal red motto plaque + leafy burgundy shrub
     bm_hi = bmesh.new()
     ac._add_bm_box(bm_hi, (0.0, 34.5, 0.18), (9.4, 22.0, 0.36), 0)
-    ac._add_bm_box(bm_hi, (0.0, 33.8, 0.58), (8.4, 19.2, 0.64), 1)
-    # Row of 6 slim red slogan plaques with subtle gold top header trim
-    for k in range(6):
-        px = -3.0 + k * 1.20
-        ac._add_bm_box(bm_hi, (px, 23.28, 0.54), (0.56, 0.09, 0.52), 2)
-        ac._add_bm_box(bm_hi, (px, 23.22, 0.72), (0.48, 0.03, 0.07), 4)
-    # Organic multi-cluster trimmed dark-burgundy/plum dome shrub (红花檵木 mound, drone #00/#28)
-    rng_sh = random.Random(108)
-    for bx, by, bz, br in (
-        (0.0, 42.6, 1.22, (2.35, 2.25, 1.35)),
-        (-1.45, 42.2, 0.95, (1.55, 1.45, 0.95)),
-        (1.45, 42.2, 0.95, (1.55, 1.45, 0.95)),
-        (0.0, 41.2, 0.92, (1.75, 1.35, 0.92)),
-        (0.0, 43.9, 0.92, (1.75, 1.35, 0.92)),
-        (-1.05, 43.5, 1.02, (1.35, 1.30, 0.92)),
-        (1.05, 43.5, 1.02, (1.35, 1.30, 0.92)),
-    ):
-        ac._add_bm_ico(bm_hi, (bx, by, bz), br, subdivisions=2, mat_idx=3, jitter=0.14, rng=rng_sh)
+    # Two-tier sculpted geometric boxwood parterre hedge beds (aerial-gate.jpg)
+    ac._add_bm_box(bm_hi, (0.0, 33.8, 0.54), (8.4, 19.2, 0.44), 1)
+    ac._add_bm_box(bm_hi, (0.0, 32.5, 0.82), (6.2, 13.5, 0.28), 1)
+    # Horizontal red motto plaque at south edge with gold trim
+    ac._add_bm_box(bm_hi, (0.0, 23.28, 0.58), (6.8, 0.14, 0.62), 2)
+    ac._add_bm_box(bm_hi, (0.0, 23.20, 0.84), (6.6, 0.04, 0.07), 4)
     ac.finalize_bmesh(
         "Entry_HedgeIsland",
         bm_hi,
@@ -480,18 +470,20 @@ def _build_entry_axis_and_plaza(mats: dict, trees: dict, props: dict, col: bpy.t
         ],
         col,
     )
+    # Smooth leafy dark-burgundy manicured shrub cluster (红叶石楠) at north end of parterre (replaces jagged boulder!)
+    for idx_b, (bx, by, sc) in enumerate(((0.0, 42.6, 2.35), (-1.45, 42.2, 1.55), (1.45, 42.2, 1.55)), 1):
+        ac.place_instance(trees["shrub_burgundy"], f"Parterre_BurgundyShrub_{idx_b:02d}", (bx, by, 0.42), col, scale=(sc, sc, sc * 0.85), rot_z=idx_b * 1.4)
 
-    # 4. Curving Red-Framed Campus Bulletin Boards along BOTH East and West edges of Entry Plaza (drone #00/#01/#29)
+    # 4. Neat Covered Red-Framed Campus Bulletin Boards tucked along East curb (+ 1 West curb, aerial-gate.jpg)
     bm_bb = bmesh.new()
-    for side in (-1.0, 1.0):
-        for i in range(5):
-            by = 14.0 + i * 7.8
-            bx = side * (16.5 + math.sin(i * 0.55) * 1.4)
-            ac._add_bm_box(bm_bb, (bx, by - 1.5, 1.15), (0.12, 0.12, 2.3), 0)
-            ac._add_bm_box(bm_bb, (bx, by + 1.5, 1.15), (0.12, 0.12, 2.3), 0)
-            ac._add_bm_box(bm_bb, (bx, by, 1.55), (0.24, 3.2, 1.45), 0)
-            ac._add_bm_box(bm_bb, (bx, by, 2.36), (0.85, 3.6, 0.14), 0)
-            ac._add_bm_box(bm_bb, (bx - side * 0.13, by, 1.55), (0.03, 2.9, 1.2), 1)
+    board_specs = [(1.0, 15.0), (1.0, 22.5), (1.0, 30.0), (1.0, 37.5), (-1.0, 26.0)]
+    for side, by in board_specs:
+        bx = side * 15.6
+        ac._add_bm_box(bm_bb, (bx, by - 1.5, 1.15), (0.12, 0.12, 2.3), 0)
+        ac._add_bm_box(bm_bb, (bx, by + 1.5, 1.15), (0.12, 0.12, 2.3), 0)
+        ac._add_bm_box(bm_bb, (bx, by, 1.55), (0.24, 3.2, 1.45), 0)
+        ac._add_bm_box(bm_bb, (bx, by, 2.36), (0.85, 3.6, 0.14), 0)
+        ac._add_bm_box(bm_bb, (bx - side * 0.13, by, 1.55), (0.03, 2.9, 1.2), 1)
     ac.finalize_bmesh("Entry_BulletinBoards", bm_bb, [mats["Mat_Bulletin_Red"], mats["Mat_Plaster_White"]], col)
 
     # 5. Stepped Black-Granite Flagpole Plinth + Raised White Motto "永怀梦想  和衷共济"
@@ -576,15 +568,15 @@ def _populate_front_gardens(
     """Populate SW and SE Heart-Pond Gardens with dense West lotus carpet, willows, and lush camphor canopy."""
     rng = random.Random(2026)
 
-    # 1. Pack West Heart Pond nearly 100% with ~280 instanced green lotus pads (drone #00/#28/#33)
+    # 1. Pack West Heart Pond ~90% with ~380 instanced green lotus pads (aerial-gate.jpg)
     z_lotus = config.ELEV["water"] + 0.025
     lotus_count = 0
-    for _ in range(950):
+    for _ in range(1400):
         lx = rng.uniform(-62.0, -26.0)
         ly = rng.uniform(9.5, 39.5)
         if _point_in_poly(lx, ly, west_pts):
             lotus_count += 1
-            sc = rng.uniform(0.85, 1.65)
+            sc = rng.uniform(0.90, 1.75)
             ac.place_instance(
                 props["lotus_pad"],
                 f"Lotus_West_{lotus_count:03d}",
@@ -593,7 +585,7 @@ def _populate_front_gardens(
                 scale=(sc, sc, 1.0),
                 rot_z=rng.uniform(0, 6.28),
             )
-            if lotus_count >= 280:
+            if lotus_count >= 380:
                 break
 
     # 2. Weeping willows around both heart pond banks
@@ -635,7 +627,7 @@ def _populate_front_gardens(
         camphor_locs.append((float(sx), -43.0))
 
     for i, (cx, cy) in enumerate(camphor_locs, 1):
-        sc = rng.uniform(0.95, 1.30)
+        sc = rng.uniform(1.12, 1.48)
         ac.place_instance(trees["camphor"], f"Tree_Camphor_Z1_{i:02d}", (cx, cy, 0.02), col, scale=(sc, sc, sc), rot_z=rng.uniform(0, 6.28))
 
 

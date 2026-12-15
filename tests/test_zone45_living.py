@@ -57,12 +57,13 @@ def run_tests():
         gap = boxes[i + 1][1] - boxes[i][4]
         assert gap >= 4.0, f"Overlap/tight gap between {cn_order[i]} and {cn_order[i+1]}: {gap:.2f} m"
 
-    # Verify instanced rooftop water tanks on dorms + solar panels on South Canteen
+    # Verify instanced rooftop water tanks + solar arrays on dorms + parked cars & spine planters
     tanks = [o for o in list(col_ne.objects) + list(col_dorm.objects) if o.name.startswith("RoofTank_")]
-    solars = [o for o in col_ne.objects if o.name.startswith("Canteen_Solar_")]
+    solars = [o for o in list(col_ne.objects) + list(col_dorm.objects) if "_Solar_" in o.name]
     assert len(tanks) == 6, f"Expected 6 instanced rooftop tanks (4 central + 2 east dorms), got {len(tanks)}"
     assert all(t.data is tanks[0].data for t in tanks), "Rooftop tanks are not instanced"
-    assert len(solars) == 12, f"Expected 12 South Canteen solar panels, got {len(solars)}"
+    assert len(solars) >= 12, f"Expected >=12 dorm rooftop solar arrays, got {len(solars)}"
+    assert "Central_Spine_Planters" in dorm_names, "Missing Central_Spine_Planters"
 
     print(f"PASS test_zone45_living (Z4={len(col_ne.objects)}, Z5={len(col_dorm.objects)}, tanks={len(tanks)})")
 

@@ -21,11 +21,13 @@ def _build_arch_window(
     mats: dict,
     col: bpy.types.Collection,
 ) -> bpy.types.Object:
-    """Build a crisp 3D semicircular radial multi-pane arched window (Dexin 6F S & N)."""
+    """Build Dexin 6F semicircular radial arched window embedded inside a continuous
+    dark-mullion glass curtain-wall bay (glass continuing above arch shoulders, gate.jpg / corridor.jpg)."""
     bm = bmesh.new()
-    n_seg = 16
+    n_seg = 18
     sign = -1.0 if facing == "SOUTH" else (1.0 if facing == "NORTH" else (-1.0 if facing == "WEST" else 1.0))
 
+    # Semicircular glass & dark backing inside the arch
     def _pt(u: float, v_z: float, off: float) -> tuple[float, float, float]:
         if facing in ("SOUTH", "NORTH"):
             return (cx + u, y_face + sign * off, v_z)
@@ -37,7 +39,8 @@ def _build_arch_window(
         f.material_index = mat_i
         bmesh.ops.triangulate(bm, faces=[f])
 
-    for rad_ring, thick in ((radius, 0.16), (radius * 0.56, 0.08)):
+    # Semicircular arch ring & concentric inner ring + radial mullions (strictly radial, max_r <= radius + 0.10)
+    for rad_ring, thick in ((radius, 0.14), (radius * 0.56, 0.07)):
         for i in range(n_seg):
             a0 = math.pi * i / n_seg
             a1 = math.pi * (i + 1) / n_seg
@@ -51,21 +54,19 @@ def _build_arch_window(
                 ac._add_bm_box(bm, (y_face + sign * 0.09, cx + u, vz), (0.16, seg_len, thick), 0, rot_euler=(am - math.pi * 0.5, 0.0, 0.0))
 
     if facing in ("SOUTH", "NORTH"):
-        ac._add_bm_box(bm, (cx, y_face + sign * 0.09, z_base), (radius * 2.04, 0.20, 0.14), 0)
         for i in range(1, 6):
             ang = math.pi * i / 6.0
             um = math.cos(ang) * radius * 0.5
             zm = z_base + math.sin(ang) * radius * 0.5
-            ac._add_bm_box(bm, (cx + um, y_face + sign * 0.085, zm), (radius, 0.10, 0.07), 0, rot_euler=(0.0, -ang, 0.0))
+            ac._add_bm_box(bm, (cx + um, y_face + sign * 0.085, zm), (radius, 0.10, 0.06), 0, rot_euler=(0.0, -ang, 0.0))
     else:
-        ac._add_bm_box(bm, (y_face + sign * 0.09, cx, z_base), (0.20, radius * 2.04, 0.14), 0)
         for i in range(1, 6):
             ang = math.pi * i / 6.0
             um = math.cos(ang) * radius * 0.5
             zm = z_base + math.sin(ang) * radius * 0.5
-            ac._add_bm_box(bm, (y_face + sign * 0.085, cx + um, zm), (0.10, radius, 0.07), 0, rot_euler=(ang, 0.0, 0.0))
+            ac._add_bm_box(bm, (y_face + sign * 0.085, cx + um, zm), (0.10, radius, 0.06), 0, rot_euler=(ang, 0.0, 0.0))
 
-    return ac.finalize_bmesh(name, bm, [mats["Mat_Window_Frame"], mats["Mat_Glass_Teal"], mats["Mat_Interior_Dark"]], col)
+    return ac.finalize_bmesh(name, bm, [mats["Mat_Window_Frame_Dark"], mats["Mat_Glass_Teal"], mats["Mat_Interior_Dark"]], col)
 
 
 def _build_observatory_dome(
@@ -195,8 +196,10 @@ def _build_dexin_hub(mats: dict, col: bpy.types.Collection) -> None:
         for sx in (-11.7, 11.7):
             ac._add_framed_window(bm, (sx, y0 - 0.04, zm), 2.2, 2.35, "SOUTH", 3, 4, 5, cols=2, rows=2)
 
-    # 6F South Flanking windows beside central semicircular arched window
+    # 6F South Continuous Dark-Mullion Glass Curtain-Wall Bay behind central arch + flanking windows (gate.jpg / corridor.jpg)
     z6 = 5.54 * fh
+    ac._add_framed_window(bm, (cx, y0 - 0.03, 5.08 * fh + 1.80), 6.45, 3.60, "SOUTH", 3, 4, 5, cols=4, rows=2)
+    ac._add_framed_window(bm, (cx, y1 + 0.03, 5.08 * fh + 1.80), 6.45, 3.60, "NORTH", 3, 4, 5, cols=4, rows=2)
     for sx in (-5.6, 5.6):
         ac._add_framed_window(bm, (sx, y0 - 0.04, z6), 1.45, 2.75, "SOUTH", 3, 4, 5, cols=1, rows=2)
     for sx in (-9.6, 9.6):
@@ -233,13 +236,13 @@ def _build_dexin_hub(mats: dict, col: bpy.types.Collection) -> None:
     ac._add_bm_box(bm, (cx - 8.2, cy + 7.2, h6 + p7_h + 1.35), (5.2, 4.6, 2.7), 0)
     ac._add_bm_box(bm, (cx - 8.2, cy + 7.2, h6 + p7_h + 2.75), (5.4, 4.8, 0.14), 7)
 
-    # Taller cylindrical red-brick observatory drum + stone coping ring (drone #03/#22)
+    # Wider, shorter cylindrical red-brick observatory drum + stone coping ring (gate.jpg / drone #03)
     dome_cy = y0 + 10.5
-    drum_r = mc["dome_radius"] + 0.18
+    drum_r = mc["dome_radius"] + 0.52
     drum_z0 = h6 + p7_h
-    drum_h = 3.7
-    ac._add_bm_cyl(bm, (cx, dome_cy, drum_z0 + drum_h * 0.5), drum_r, drum_r, drum_h, segments=28, mat_idx=0)
-    ac._add_bm_cyl(bm, (cx, dome_cy, drum_z0 + drum_h + 0.15), drum_r + 0.18, drum_r + 0.18, 0.30, segments=28, mat_idx=6)
+    drum_h = 2.45
+    ac._add_bm_cyl(bm, (cx, dome_cy, drum_z0 + drum_h * 0.5), drum_r, drum_r, drum_h, segments=32, mat_idx=0)
+    ac._add_bm_cyl(bm, (cx, dome_cy, drum_z0 + drum_h + 0.16), drum_r + 0.22, drum_r + 0.22, 0.32, segments=32, mat_idx=6)
 
     ac.finalize_bmesh("Dexin_Main", bm, mat_list, col)
 
@@ -359,11 +362,11 @@ def _build_rooftop_pergola(
     d = y_max - y_min
     cx = 0.5 * (x_min + x_max)
     cy = 0.5 * (y_min + y_max)
-    h = 2.65
+    h = 2.05
     n_x = 8
     n_y = 2
 
-    # Sturdy flat-steel columns + 2x8 open rectangular bay grid beams (drone #23)
+    # Sturdy flat columns + 2x8 open rectangular bay white/light-grey trellis grid (aerial-gate.jpg)
     for ix in range(n_x + 1):
         px = x_min + w * (ix / n_x)
         if ix % 2 == 0 or ix == n_x:
@@ -389,7 +392,7 @@ def _build_rooftop_pergola(
             rx = sp_x0 + sp_w * (r / max(1, n_ribs))
             ac._add_bm_box(bm, (rx, cy, z_roof + 1.16), (0.14, 1.45, 0.16), 0)
 
-    return ac.finalize_bmesh(name, bm, [mats["Mat_Rusty_Pergola"]], col)
+    return ac.finalize_bmesh(name, bm, [mats["Mat_Plaster_White"]], col)
 
 
 def _build_ns_return_corridor(

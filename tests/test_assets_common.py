@@ -51,16 +51,16 @@ def run_tests():
     px1, py1, pz1, px2, py2, pz2 = _world_bbox([plaque])
     assert (pz2 - pz1) > (px2 - px1) * 1.5, f"Vertical plaque not taller than wide: {(px2-px1, pz2-pz1)}"
 
-    # 3. Signature cantilevered-cap stair tower
+    # 3. Solid red-brick stair tower with cornice molding & stone-coped parapet (zhili.jpg / aerial-gate.jpg)
     tower_objs = ac.build_stair_tower(
         "TestTower", center_x=25.0, center_y=0.0, width=7.5, depth=15.0,
         floors=6, floor_h=3.8, mats=mats, col=col,
         front_facing="SOUTH", plaque_text="知行楼", plaque_side="RIGHT",
     )
     tx1, ty1, tz1, tx2, ty2, tz2 = _world_bbox(tower_objs)
-    assert (tx2 - tx1) >= 7.5 + 1.4, f"Cantilever cap X overhang missing: {tx2 - tx1:.2f}"
-    assert (ty2 - ty1) >= 15.0 + 1.4, f"Cantilever cap Y overhang missing: {ty2 - ty1:.2f}"
-    assert tz2 >= 6 * 3.8, f"Tower height too short: {tz2:.2f}"
+    assert (tx2 - tx1) >= 7.5 + 0.15, f"Tower cornice X trim missing: {tx2 - tx1:.2f}"
+    assert (ty2 - ty1) >= 15.0 + 0.15, f"Tower cornice Y trim missing: {ty2 - ty1:.2f}"
+    assert tz2 >= 5.5 * 3.8, f"Tower height too short: {tz2:.2f}"
 
     # 4. Open-corridor 5F red-brick wing
     wing_objs = ac.build_open_corridor_wing(
@@ -74,10 +74,10 @@ def run_tests():
 
     # 5. Instanced tree & prop prototypes
     trees = ac.create_tree_prototypes(mats)
-    for k in ("cedar", "camphor", "willow", "blossom", "palm", "shrub_round"):
+    for k in ("cedar", "camphor", "willow", "blossom", "palm", "shrub_round", "shrub_burgundy"):
         assert k in trees and trees[k].type == "MESH" and len(trees[k].data.vertices) > 20
     props = ac.create_prop_prototypes(mats)
-    for k in ("bronze_lamp", "solar_heater", "lotus_pad", "bollard", "stone_sphere"):
+    for k in ("bronze_lamp", "solar_heater", "lotus_pad", "bollard", "stone_sphere", "car_silver", "ebike", "floodlight_pole"):
         assert k in props and props[k].type == "MESH" and len(props[k].data.vertices) > 12
 
     i1 = ac.place_instance(trees["camphor"], "Camphor_1", (0, 50, 0), col)

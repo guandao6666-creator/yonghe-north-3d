@@ -152,31 +152,31 @@ def create_material_library() -> dict[str, bpy.types.Material]:
     """Build and return the complete Cycles PBR material library (drone-calibrated)."""
     mats: dict[str, bpy.types.Material] = {}
 
-    # 1. Weathered terracotta-rose split-tile brick (calibrated to drone video)
+    # 1. Rich maroon-terracotta split-tile brick (calibrated to gate.jpg / zhili.jpg)
     mats["Mat_RedBrick_Tile"] = _add_brick_shader(
         "Mat_RedBrick_Tile",
-        col1=(0.20, 0.044, 0.036, 1.0),
-        col2=(0.135, 0.030, 0.026, 1.0),
-        mortar=(0.062, 0.058, 0.056, 1.0),
+        col1=(0.165, 0.030, 0.024, 1.0),
+        col2=(0.112, 0.020, 0.018, 1.0),
+        mortar=(0.052, 0.048, 0.046, 1.0),
         scale=3.8,
         brick_w=0.48,
         row_h=0.14,
-        mortar_size=0.018,
-        roughness=0.58,
-        bump_strength=0.25,
+        mortar_size=0.016,
+        roughness=0.56,
+        bump_strength=0.28,
     )
-    # Slightly darker weathered rose-brown brick for north dormitories & canteens
+    # Slightly darker weathered maroon-brown brick for north dormitories & canteens
     mats["Mat_RedBrick_Dark"] = _add_brick_shader(
         "Mat_RedBrick_Dark",
-        col1=(0.155, 0.036, 0.030, 1.0),
-        col2=(0.105, 0.025, 0.022, 1.0),
-        mortar=(0.048, 0.046, 0.046, 1.0),
+        col1=(0.130, 0.026, 0.022, 1.0),
+        col2=(0.088, 0.018, 0.016, 1.0),
+        mortar=(0.044, 0.042, 0.042, 1.0),
         scale=3.8,
         brick_w=0.48,
         row_h=0.14,
-        mortar_size=0.018,
-        roughness=0.64,
-        bump_strength=0.25,
+        mortar_size=0.016,
+        roughness=0.62,
+        bump_strength=0.28,
     )
 
     # 2. Stone cladding & Cream institutional facades
@@ -225,21 +225,23 @@ def create_material_library() -> dict[str, bpy.types.Material]:
     mats["Mat_White_Sign"] = _add_simple_pbr(
         "Mat_White_Sign", (0.94, 0.94, 0.92, 1.0), roughness=0.25, metallic=0.15
     )
-    # Opaque matte off-white triangulated geodesic observatory dome (drone #03/#22)
+    # Silvery/blue-gray metallic geodesic observatory dome (gate.jpg / drone #03)
     mats["Mat_Dome_Metal"] = _add_noise_pbr(
         "Mat_Dome_Metal",
-        base_col=(0.76, 0.77, 0.78, 1.0),
-        alt_col=(0.68, 0.69, 0.71, 1.0),
-        roughness=0.38,
-        metallic=0.12,
-        noise_scale=8.0,
-        bump_strength=0.03,
+        base_col=(0.58, 0.62, 0.67, 1.0),
+        alt_col=(0.48, 0.52, 0.57, 1.0),
+        roughness=0.30,
+        metallic=0.68,
+        noise_scale=6.0,
+        bump_strength=0.04,
+        coat=0.25,
     )
     mats["Mat_Stainless_Steel"] = _add_simple_pbr(
         "Mat_Stainless_Steel", (0.76, 0.78, 0.80, 1.0), roughness=0.22, metallic=0.95
     )
+    # Warm antique bronze/gold fluted shaft for gate & plaza palace lamps (gate.jpg)
     mats["Mat_Bronze_Lamp"] = _add_simple_pbr(
-        "Mat_Bronze_Lamp", (0.76, 0.74, 0.68, 1.0), roughness=0.34, metallic=0.25
+        "Mat_Bronze_Lamp", (0.48, 0.36, 0.18, 1.0), roughness=0.28, metallic=0.82, coat=0.15
     )
     mats["Mat_Lamp_Globe"] = _add_simple_pbr(
         "Mat_Lamp_Globe", (0.98, 0.94, 0.85, 1.0), roughness=0.18, emission_strength=1.5
@@ -275,21 +277,21 @@ def create_material_library() -> dict[str, bpy.types.Material]:
         "Mat_Roof_Blue", (0.08, 0.30, 0.62, 1.0), roughness=0.40, metallic=0.35
     )
 
-    # 4. Glazing, Frames & Walls
+    # 4. Glazing, Frames & Walls (sleek dark anodized aluminum mullions + deep reflective glass)
     mats["Mat_Glass_Teal"] = _add_simple_pbr(
         "Mat_Glass_Teal",
-        (0.018, 0.075, 0.115, 1.0),
-        roughness=0.04,
-        metallic=0.28,
-        transmission=0.18,
+        (0.012, 0.048, 0.075, 1.0),
+        roughness=0.03,
+        metallic=0.38,
+        transmission=0.14,
         ior=1.52,
         coat=1.0,
     )
     mats["Mat_Window_Frame"] = _add_simple_pbr(
-        "Mat_Window_Frame", (0.76, 0.78, 0.80, 1.0), roughness=0.32, metallic=0.55
+        "Mat_Window_Frame", (0.20, 0.22, 0.24, 1.0), roughness=0.30, metallic=0.72
     )
     mats["Mat_Window_Frame_Dark"] = _add_simple_pbr(
-        "Mat_Window_Frame_Dark", (0.09, 0.10, 0.11, 1.0), roughness=0.34, metallic=0.65
+        "Mat_Window_Frame_Dark", (0.06, 0.068, 0.076, 1.0), roughness=0.28, metallic=0.78
     )
     mats["Mat_Interior_Dark"] = _add_simple_pbr(
         "Mat_Interior_Dark", (0.055, 0.06, 0.068, 1.0), roughness=0.85
@@ -332,14 +334,41 @@ def create_material_library() -> dict[str, bpy.types.Material]:
     bsdf.inputs["Roughness"].default_value = 0.88
     mats["Mat_Turf_Green"] = turf_mat
 
-    mats["Mat_Concrete_Light"] = _add_noise_pbr(
-        "Mat_Concrete_Light",
-        base_col=(0.35, 0.35, 0.33, 1.0),
-        alt_col=(0.28, 0.28, 0.26, 1.0),
-        roughness=0.82,
-        noise_scale=4.0,
-        bump_strength=0.08,
-    )
+    # Patterned granite/concrete plaza pavers with subtle tile grid & weathering
+    paver_mat, nt, bsdf, _ = _new_mat("Mat_Concrete_Light")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    brick_p = nt.nodes.new("ShaderNodeTexBrick")
+    brick_p.offset = 0.5
+    brick_p.inputs["Color1"].default_value = (0.37, 0.365, 0.345, 1.0)
+    brick_p.inputs["Color2"].default_value = (0.30, 0.295, 0.278, 1.0)
+    brick_p.inputs["Mortar"].default_value = (0.16, 0.158, 0.152, 1.0)
+    brick_p.inputs["Scale"].default_value = 0.55
+    brick_p.inputs["Brick Width"].default_value = 1.0
+    brick_p.inputs["Row Height"].default_value = 0.65
+    brick_p.inputs["Mortar Size"].default_value = 0.010
+    noise_p = nt.nodes.new("ShaderNodeTexNoise")
+    noise_p.inputs["Scale"].default_value = 0.20
+    noise_p.inputs["Detail"].default_value = 5.0
+    mix_p = nt.nodes.new("ShaderNodeMix")
+    mix_p.data_type = "RGBA"
+    mix_p.blend_type = "MULTIPLY"
+    mix_p.inputs["B"].default_value = (0.78, 0.78, 0.76, 1.0)
+    map_p = nt.nodes.new("ShaderNodeMapRange")
+    map_p.inputs["To Min"].default_value = 0.0
+    map_p.inputs["To Max"].default_value = 0.35
+    bump_p = nt.nodes.new("ShaderNodeBump")
+    bump_p.inputs["Strength"].default_value = 0.10
+    bump_p.inputs["Distance"].default_value = 0.015
+    nt.links.new(tc.outputs["Object"], brick_p.inputs["Vector"])
+    nt.links.new(tc.outputs["Object"], noise_p.inputs["Vector"])
+    nt.links.new(noise_p.outputs["Fac"], map_p.inputs["Value"])
+    nt.links.new(map_p.outputs["Result"], mix_p.inputs["Factor"])
+    nt.links.new(brick_p.outputs["Color"], mix_p.inputs["A"])
+    nt.links.new(mix_p.outputs["Result"], bsdf.inputs["Base Color"])
+    nt.links.new(brick_p.outputs["Fac"], bump_p.inputs["Height"])
+    nt.links.new(bump_p.outputs["Normal"], bsdf.inputs["Normal"])
+    bsdf.inputs["Roughness"].default_value = 0.80
+    mats["Mat_Concrete_Light"] = paver_mat
     mats["Mat_Concrete_Dark"] = _add_noise_pbr(
         "Mat_Concrete_Dark",
         base_col=(0.18, 0.18, 0.175, 1.0),
@@ -350,29 +379,30 @@ def create_material_library() -> dict[str, bpy.types.Material]:
     )
     mats["Mat_Asphalt"] = _add_noise_pbr(
         "Mat_Asphalt",
-        base_col=(0.058, 0.060, 0.064, 1.0),
-        alt_col=(0.038, 0.040, 0.044, 1.0),
+        base_col=(0.052, 0.054, 0.058, 1.0),
+        alt_col=(0.034, 0.036, 0.040, 1.0),
         roughness=0.88,
         noise_scale=22.0,
         bump_strength=0.14,
     )
+    # Dark olive-emerald reflecting pool & heart pond water (realistic sky reflection, not swimming-pool cyan)
     mats["Mat_Water_Pond"] = _add_noise_pbr(
         "Mat_Water_Pond",
-        base_col=(0.022, 0.095, 0.058, 1.0),
-        alt_col=(0.015, 0.072, 0.044, 1.0),
-        roughness=0.04,
-        noise_scale=16.0,
-        bump_strength=0.035,
-        coat=0.85,
+        base_col=(0.012, 0.042, 0.024, 1.0),
+        alt_col=(0.008, 0.030, 0.018, 1.0),
+        roughness=0.03,
+        noise_scale=18.0,
+        bump_strength=0.025,
+        coat=0.95,
     )
     mats["Mat_Water_EastPond"] = _add_noise_pbr(
         "Mat_Water_EastPond",
-        base_col=(0.040, 0.135, 0.050, 1.0),
-        alt_col=(0.028, 0.105, 0.038, 1.0),
-        roughness=0.06,
-        noise_scale=14.0,
-        bump_strength=0.04,
-        coat=0.80,
+        base_col=(0.018, 0.058, 0.022, 1.0),
+        alt_col=(0.012, 0.042, 0.016, 1.0),
+        roughness=0.04,
+        noise_scale=16.0,
+        bump_strength=0.03,
+        coat=0.90,
     )
     mats["Mat_Court_Turquoise"] = _add_simple_pbr(
         "Mat_Court_Turquoise", (0.032, 0.24, 0.22, 1.0), roughness=0.74
@@ -626,6 +656,19 @@ def create_material_library() -> dict[str, bpy.types.Material]:
         noise_scale=16.0,
         bump_strength=0.22,
     )
+    # Extra campus life & architectural materials (car paints, basketball rim, muted context blocks)
+    mats["Mat_Car_Silver"] = _add_simple_pbr("Mat_Car_Silver", (0.58, 0.60, 0.63, 1.0), roughness=0.18, metallic=0.80, coat=0.9)
+    mats["Mat_Car_Dark"] = _add_simple_pbr("Mat_Car_Dark", (0.045, 0.052, 0.065, 1.0), roughness=0.16, metallic=0.65, coat=0.95)
+    mats["Mat_Car_White"] = _add_simple_pbr("Mat_Car_White", (0.78, 0.79, 0.78, 1.0), roughness=0.20, metallic=0.15, coat=0.9)
+    mats["Mat_Rim_Orange"] = _add_simple_pbr("Mat_Rim_Orange", (0.76, 0.18, 0.03, 1.0), roughness=0.35, metallic=0.60)
+    mats["Mat_Context_Wall"] = _add_noise_pbr(
+        "Mat_Context_Wall",
+        base_col=(0.56, 0.54, 0.50, 1.0),
+        alt_col=(0.46, 0.44, 0.41, 1.0),
+        roughness=0.80,
+        noise_scale=3.0,
+        bump_strength=0.05,
+    )
     return mats
 
 
@@ -667,7 +710,7 @@ def _make_sky_world(
 def setup_worlds() -> tuple[bpy.types.World, bpy.types.World]:
     """Create sunny afternoon (active) and golden sunset sky worlds for Blender 5.3.1."""
     w_afternoon = _make_sky_world(
-        "World_Afternoon", sun_elev_deg=29.0, sun_rot_deg=218.0, aerosol=1.25, strength=0.085
+        "World_Afternoon", sun_elev_deg=34.0, sun_rot_deg=212.0, aerosol=1.45, strength=0.095
     )
     w_sunset = _make_sky_world(
         "World_Sunset", sun_elev_deg=7.5, sun_rot_deg=255.0, aerosol=2.40, strength=0.14

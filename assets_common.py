@@ -332,24 +332,20 @@ def build_stair_tower(
 
     # Granite base plinth
     _add_bm_box(bm, (center_x, center_y, plinth_h * 0.5), (width + 0.16, depth + 0.16, plinth_h), 1)
-    # Main red-brick shaft up to wing roof parapet level + recessed stair penthouse
+    # Main red-brick shaft up to wing roof parapet level + recessed stair penthouse with solid red-brick parapet
     _add_bm_box(bm, (center_x, center_y, plinth_h + (main_h - plinth_h) * 0.5), (width, depth, main_h - plinth_h), 0)
-    # Stairwell penthouse core + dark tar roof deck
-    _add_bm_box(bm, (center_x, center_y, main_h + pent_h * 0.5), (width - 0.30, depth - 0.30, pent_h), 0)
+    # Stairwell penthouse core + dark tar roof deck + solid red-brick parapet & subtle stone coping (zhili.jpg / aerial-gate.jpg)
+    _add_bm_box(bm, (center_x, center_y, main_h + pent_h * 0.5), (width - 0.16, depth - 0.16, pent_h), 0)
     _add_bm_box(bm, (center_x, center_y, total_h + 0.08), (width - 0.50, depth - 0.50, 0.16), 6)
-
-    # Open-sided flat concrete canopy supported on 4 corner columns (drone #13/#14/#21/#23)
-    col_off_x = width * 0.5 - 0.55
-    col_off_y = depth * 0.5 - 0.55
-    for sx in (-col_off_x, col_off_x):
-        for sy in (-col_off_y, col_off_y):
-            _add_bm_box(bm, (center_x + sx, center_y + sy, total_h + canopy_clear * 0.5), (0.58, 0.58, canopy_clear), 7)
-    # Cantilevered flat canopy slab (light concrete/plaster underside & fascia + dark tar top)
-    cap_w = width + 2.0 * overhang
-    cap_d = depth + 2.0 * overhang
-    cap_z = total_h + canopy_clear + canopy_thick * 0.5
-    _add_bm_box(bm, (center_x, center_y, cap_z), (cap_w, cap_d, canopy_thick), 7)
-    _add_bm_box(bm, (center_x, center_y, total_h + canopy_clear + canopy_thick + 0.05), (cap_w - 0.45, cap_d - 0.45, 0.10), 6)
+    par_h = 0.85
+    for sy_p in (-depth * 0.5 + 0.24, depth * 0.5 - 0.24):
+        _add_bm_box(bm, (center_x, center_y + sy_p, total_h + par_h * 0.5), (width - 0.16, 0.36, par_h), 0)
+        _add_bm_box(bm, (center_x, center_y + sy_p, total_h + par_h + 0.06), (width - 0.04, 0.46, 0.12), 5)
+    for sx_p in (-width * 0.5 + 0.24, width * 0.5 - 0.24):
+        _add_bm_box(bm, (center_x + sx_p, center_y, total_h + par_h * 0.5), (0.36, depth - 0.16, par_h), 0)
+        _add_bm_box(bm, (center_x + sx_p, center_y, total_h + par_h + 0.06), (0.46, depth - 0.04, 0.12), 5)
+    # Subtle projecting cornice molding band between main shaft and penthouse
+    _add_bm_box(bm, (center_x, center_y, main_h + 0.06), (width + 0.22, depth + 0.22, 0.18), 5)
 
     # Paired narrow horizontal slit windows on south face (matching zhixing.jpg & drone)
     south_y = center_y - depth * 0.5
@@ -515,9 +511,10 @@ def build_open_corridor_wing(
             (w, 0.52, 0.72),
             0,
         )
-        # Low red-brick toe curb along corridor edge
+        # Solid ~0.52 m red-brick knee-wall + concrete sill cap along corridor edge (zhili.jpg)
         if fl > 0:
-            _add_bm_box(bm, (cx, corr_y, z_floor + 0.30), (w - 0.4, 0.30, 0.34), 0)
+            _add_bm_box(bm, (cx, corr_y, z_floor + 0.36), (w - 0.4, 0.32, 0.52), 0)
+            _add_bm_box(bm, (cx, corr_y, z_floor + 0.64), (w - 0.36, 0.38, 0.06), 8)
 
         for b in range(num_bays):
             bx0 = x_min + 0.30 + b * bay_w
@@ -529,16 +526,20 @@ def build_open_corridor_wing(
             # Slim intermediate sub-pier (matching aerial-gate.jpg / zhili.jpg rhythm)
             _add_bm_box(bm, (bm_x, corr_y, z_floor + floor_h * 0.5), (0.30, 0.44, floor_h), 0)
 
-            # 4-bar horizontal stainless-steel pipe guardrails (floors >= 1)
+            # Vertical-picket dark anodized metal railing above red-brick knee-wall (floors >= 1, zhili.jpg)
             if fl >= 1:
                 for sub_x0, sub_x1 in ((bx0 + pier_w * 0.5, bm_x - 0.15), (bm_x + 0.15, bx1 - pier_w * 0.5)):
                     rail_len = sub_x1 - sub_x0
                     rail_cx = 0.5 * (sub_x0 + sub_x1)
                     if rail_len > 0.3:
-                        for rz in (0.58, 0.76, 0.94, 1.12):
-                            _add_bm_box(bm, (rail_cx, corr_y, z_floor + rz), (rail_len, 0.055, 0.055), 3)
-                        # Center vertical stanchion
-                        _add_bm_box(bm, (rail_cx, corr_y, z_floor + 0.78), (0.05, 0.05, 0.72), 3)
+                        # Top handrail & bottom rail
+                        _add_bm_box(bm, (rail_cx, corr_y, z_floor + 1.18), (rail_len, 0.05, 0.05), 4)
+                        _add_bm_box(bm, (rail_cx, corr_y, z_floor + 0.72), (rail_len, 0.035, 0.035), 4)
+                        # Vertical metal pickets spaced ~0.28 m apart
+                        n_pick = max(3, int(rail_len / 0.28))
+                        for pk in range(1, n_pick):
+                            px_k = sub_x0 + rail_len * (pk / n_pick)
+                            _add_bm_box(bm, (px_k, corr_y, z_floor + 0.95), (0.024, 0.024, 0.46), 4)
 
             # Inner corridor classroom windows & doors
             win_z = z_floor + 1.85
@@ -782,8 +783,8 @@ def create_tree_prototypes(mats: dict) -> dict[str, bpy.types.Object]:
                 py = sa * r_s + ca * side_off
                 s_ang = ang + rng.uniform(-0.55, 0.55)
                 d_vec = Vector((math.cos(s_ang), math.sin(s_ang), -0.32 + rng.uniform(-0.18, 0.22)))
-                ll = rng.uniform(0.42, 0.72) * (1.05 - 0.3 * u)
-                lw = rng.uniform(0.24, 0.40)
+                ll = rng.uniform(0.32, 0.54) * (1.05 - 0.3 * u)
+                lw = rng.uniform(0.18, 0.30)
                 mat_i = 2 if (u > 0.52 or idx_t >= 7) else 1
                 _add_leaf_blade(bm, (px, py, z_s), d_vec, ll, lw, mat_i, roll=rng.uniform(-0.6, 0.6))
     # Feathery spire tip
@@ -825,9 +826,9 @@ def create_tree_prototypes(mats: dict) -> dict[str, bpy.types.Object]:
         _add_bm_ico(bm, (math.cos(a) * 1.15, math.sin(a) * 1.15, 5.35), (0.85, 0.85, 0.68), subdivisions=1, mat_idx=1, jitter=0.18, rng=rng)
     _add_bm_ico(bm, (0.0, 0.0, 5.85), (1.15, 1.15, 0.85), subdivisions=1, mat_idx=1, jitter=0.15, rng=rng)
 
-    # Rich layered 3D leafy twig-cluster blades across all 25 branchlet clouds (~950 blades)
+    # Rich fine-grained 3D leafy twig-cluster blades across all 25 branchlet clouds (~1,300 fine blades)
     for cx, cy, cz, rad, lb in cloud_centers:
-        _add_leaf_cloud(bm, (cx, cy, cz), (rad, rad, rad * 0.82), 38, 0.48, 0.32, 1, 2, rng, droop=0.10, light_bias=lb)
+        _add_leaf_cloud(bm, (cx, cy, cz), (rad, rad, rad * 0.82), 52, 0.32, 0.21, 1, 2, rng, droop=0.10, light_bias=lb)
 
     trees["camphor"] = finalize_bmesh(
         "Proto_Tree_Camphor", bm,
@@ -918,13 +919,23 @@ def create_tree_prototypes(mats: dict) -> dict[str, bpy.types.Object]:
         pcol, smooth=True,
     )
 
-    # 6. Clipped Round Shrub (红叶石楠/黄杨球) - dark inner core + 240 dense tiny 3D leafy blades
+    # 6. Clipped Round Shrub (黄杨球) - dark inner core + 300 fine tiny 3D leafy blades
     bm = bmesh.new()
     _add_bm_ico(bm, (0.0, 0.0, 0.52), (0.55, 0.55, 0.45), subdivisions=1, mat_idx=0, jitter=0.12, rng=rng)
-    _add_leaf_cloud(bm, (0.0, 0.0, 0.55), (0.78, 0.78, 0.56), 240, 0.24, 0.16, 0, 1, rng, droop=0.05, light_bias=0.6)
+    _add_leaf_cloud(bm, (0.0, 0.0, 0.55), (0.78, 0.78, 0.56), 300, 0.18, 0.12, 0, 1, rng, droop=0.05, light_bias=0.6)
     trees["shrub_round"] = finalize_bmesh(
         "Proto_Shrub_Round", bm,
         [mats["Mat_Foliage_Camphor"], mats["Mat_Foliage_Camphor_Light"]],
+        pcol, smooth=False,
+    )
+
+    # 7. Manicured Dark-Burgundy Shrub (红叶石楠球, for entrance parterre — replaces jagged boulder)
+    bm = bmesh.new()
+    _add_bm_ico(bm, (0.0, 0.0, 0.62), (0.72, 0.72, 0.55), subdivisions=2, mat_idx=0, jitter=0.06, rng=rng)
+    _add_leaf_cloud(bm, (0.0, 0.0, 0.66), (0.95, 0.95, 0.68), 340, 0.18, 0.13, 0, 0, rng, droop=0.06, light_bias=0.5)
+    trees["shrub_burgundy"] = finalize_bmesh(
+        "Proto_Shrub_Burgundy", bm,
+        [mats["Mat_Foliage_Burgundy"]],
         pcol, smooth=False,
     )
 
@@ -936,19 +947,28 @@ def create_prop_prototypes(mats: dict) -> dict[str, bpy.types.Object]:
     pcol = _make_prototype_collection()
     props: dict[str, bpy.types.Object] = {}
 
-    # 1. Cream-White Multi-Globe Floral Lamppost (8-globe top ring + center globe, drone #00/#25/#27)
+    # 1. Antique Bronze/Gold Multi-Globe Palace Lamppost (7-globe golden-capped floral cluster, gate.jpg)
     bm = bmesh.new()
-    _add_bm_cyl(bm, (0, 0, 0.40), 0.24, 0.16, 0.80, segments=10, mat_idx=0)
-    _add_bm_cyl(bm, (0, 0, 2.80), 0.11, 0.075, 4.20, segments=10, mat_idx=0)
-    # Center top globe
-    _add_bm_ico(bm, (0, 0, 5.15), 0.25, subdivisions=2, mat_idx=1)
-    # 8 radial floral arms with round globes
-    for i in range(8):
-        ang = 2.0 * math.pi * i / 8.0
-        ax, ay = math.cos(ang) * 0.64, math.sin(ang) * 0.64
-        _add_bm_box(bm, (ax * 0.5, ay * 0.5, 4.55), (0.68, 0.045, 0.055), 0, rot_euler=(0.0, -0.25, ang))
-        _add_bm_ico(bm, (ax, ay, 4.78), 0.18, subdivisions=2, mat_idx=1)
-    props["bronze_lamp"] = finalize_bmesh("Proto_Bronze_Lamp", bm, [mats["Mat_Bronze_Lamp"], mats["Mat_Lamp_Globe"]], pcol, smooth=True)
+    _add_bm_cyl(bm, (0, 0, 0.40), 0.26, 0.16, 0.80, segments=12, mat_idx=0)
+    _add_bm_cyl(bm, (0, 0, 2.85), 0.11, 0.075, 4.30, segments=12, mat_idx=0)
+    # Decorative gold collar rings
+    _add_bm_cyl(bm, (0, 0, 0.85), 0.19, 0.19, 0.10, segments=12, mat_idx=2)
+    _add_bm_cyl(bm, (0, 0, 4.35), 0.14, 0.14, 0.12, segments=12, mat_idx=2)
+    # Center top globe + golden finial cap
+    _add_bm_ico(bm, (0, 0, 5.20), 0.24, subdivisions=2, mat_idx=1)
+    _add_bm_cyl(bm, (0, 0, 5.44), 0.14, 0.02, 0.14, segments=10, mat_idx=2)
+    # 6 radial ornate arms with golden-capped globes
+    for i in range(6):
+        ang = 2.0 * math.pi * i / 6.0
+        ax, ay = math.cos(ang) * 0.62, math.sin(ang) * 0.62
+        _add_bm_box(bm, (ax * 0.5, ay * 0.5, 4.55), (0.64, 0.045, 0.055), 0, rot_euler=(0.0, -0.25, ang))
+        _add_bm_ico(bm, (ax, ay, 4.78), 0.17, subdivisions=2, mat_idx=1)
+        _add_bm_cyl(bm, (ax, ay, 4.96), 0.10, 0.015, 0.10, segments=8, mat_idx=2)
+    props["bronze_lamp"] = finalize_bmesh(
+        "Proto_Bronze_Lamp", bm,
+        [mats["Mat_Bronze_Lamp"], mats["Mat_Lamp_Globe"], mats["Mat_Gold_Sign"]],
+        pcol, smooth=True,
+    )
 
     # 2. Sleek Tilted Rooftop Solar Collector Panel (drone #05 South Canteen parapet)
     bm = bmesh.new()
@@ -981,6 +1001,48 @@ def create_prop_prototypes(mats: dict) -> dict[str, bpy.types.Object]:
     _add_bm_box(bm, (0.0, 0.0, 1.15), (3.0, 1.9, 1.60), 0)
     _add_bm_cyl(bm, (-0.95, 0.0, 2.15), 0.42, 0.42, 0.50, segments=12, mat_idx=0)
     props["water_tank"] = finalize_bmesh("Proto_Water_Tank", bm, [mats["Mat_Stainless_Steel"], mats["Mat_Concrete_Dark"]], pcol)
+
+    # 7. Low-poly Parked Cars (3 muted realistic colors for staff parking lot & SW hall apron)
+    for cname, mat_key in (("car_silver", "Mat_Car_Silver"), ("car_dark", "Mat_Car_Dark"), ("car_white", "Mat_Car_White")):
+        bm = bmesh.new()
+        # Lower body chassis (4.4m x 1.8m)
+        _add_bm_box(bm, (0.0, 0.0, 0.58), (1.80, 4.40, 0.68), 0)
+        # Upper cabin + tinted windows
+        _add_bm_box(bm, (0.0, -0.15, 1.15), (1.52, 2.25, 0.54), 1)
+        _add_bm_box(bm, (0.0, -0.15, 1.42), (1.46, 2.00, 0.08), 0)  # roof panel
+        # 4 dark wheels
+        for wx in (-0.86, 0.86):
+            for wy in (-1.35, 1.35):
+                _add_bm_cyl(bm, (wx, wy, 0.32), 0.32, 0.32, 0.22, segments=10, mat_idx=2, rot_euler=(0.0, math.pi * 0.5, 0.0))
+        props[cname] = finalize_bmesh(
+            f"Proto_{cname}", bm,
+            [mats[mat_key], mats["Mat_Glass_Teal"], mats["Mat_Black_Iron"]],
+            pcol,
+        )
+
+    # 8. Campus E-Bike / Bicycle (for teal carport & gate)
+    bm = bmesh.new()
+    for wy in (-0.52, 0.52):
+        _add_bm_cyl(bm, (0.0, wy, 0.28), 0.28, 0.28, 0.09, segments=10, mat_idx=0, rot_euler=(0.0, math.pi * 0.5, 0.0))
+    _add_bm_box(bm, (0.0, 0.0, 0.52), (0.34, 1.15, 0.28), 1)   # body deck
+    _add_bm_box(bm, (0.0, -0.18, 0.72), (0.30, 0.45, 0.14), 0) # seat
+    _add_bm_box(bm, (0.0, 0.42, 0.92), (0.58, 0.08, 0.08), 0)  # handlebar
+    _add_bm_box(bm, (0.0, 0.42, 0.68), (0.08, 0.12, 0.52), 1)  # steering stem
+    props["ebike"] = finalize_bmesh("Proto_EBike", bm, [mats["Mat_Black_Iron"], mats["Mat_Car_Silver"]], pcol)
+
+    # 9. Track Stadium Floodlight Mast (14m pole + twin LED floodlight bank)
+    bm = bmesh.new()
+    _add_bm_cyl(bm, (0.0, 0.0, 0.45), 0.26, 0.20, 0.90, segments=10, mat_idx=0)
+    _add_bm_cyl(bm, (0.0, 0.0, 7.20), 0.16, 0.09, 13.6, segments=10, mat_idx=1)
+    _add_bm_box(bm, (0.0, 0.0, 14.0), (2.20, 0.16, 0.18), 1)  # crossbar
+    for lx in (-0.68, 0.68):
+        _add_bm_box(bm, (lx, 0.16, 14.15), (0.62, 0.28, 0.42), 1, rot_euler=(0.35, 0.0, 0.0))
+        _add_bm_box(bm, (lx, 0.30, 14.12), (0.54, 0.05, 0.34), 2, rot_euler=(0.35, 0.0, 0.0))
+    props["floodlight_pole"] = finalize_bmesh(
+        "Proto_Floodlight_Pole", bm,
+        [mats["Mat_Concrete_Dark"], mats["Mat_Galvanized_Metal"], mats["Mat_Lamp_Globe"]],
+        pcol,
+    )
 
     return props
 

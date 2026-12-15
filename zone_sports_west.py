@@ -265,29 +265,57 @@ def _add_basketball_court_ns(
     z_m: float,
     painted: bool,
 ) -> None:
-    """Add one N-S oriented basketball court (either bare concrete or vivid turquoise/terracotta silicon-PU)."""
-    # Materials: 0=Concrete_Light, 1=Court_Turquoise, 2=Court_Terracotta, 3=White_Sign, 4=Sign_Blue, 5=Black_Iron
+    """Add one N-S oriented basketball court with 3-point arcs, free-throw lanes,
+    angled steel backboard braces, orange rims & nets."""
+    # Materials: 0=Concrete_Light, 1=Court_Turquoise, 2=Court_Terracotta, 3=White_Sign, 4=Sign_Blue, 5=Black_Iron, 6=Rim_Orange
     if painted:
-        # Outer terracotta-red apron + inner vivid turquoise playing court + terracotta keys (drone #14/#28/#34)
         ac._add_bm_box(bm, (cx, cy, z_p + 0.010), (cw + 1.8, cd + 2.0, 0.014), 2)
         ac._add_bm_box(bm, (cx, cy, z_p + 0.016), (cw, cd, 0.012), 1)
         for sign in (-1.0, 1.0):
             ac._add_bm_box(bm, (cx, cy + sign * (cd * 0.5 - 2.6), z_p + 0.020), (4.4, 5.2, 0.010), 2)
     # Crisp white perimeter, center line & center circle
-    ac._add_bm_box(bm, (cx, cy + cd * 0.5, z_m), (cw, 0.11, 0.008), 3)
-    ac._add_bm_box(bm, (cx, cy - cd * 0.5, z_m), (cw, 0.11, 0.008), 3)
-    ac._add_bm_box(bm, (cx - cw * 0.5, cy, z_m + 0.002), (0.11, cd, 0.008), 3)
-    ac._add_bm_box(bm, (cx + cw * 0.5, cy, z_m + 0.002), (0.11, cd, 0.008), 3)
-    ac._add_bm_box(bm, (cx, cy, z_m), (cw, 0.11, 0.008), 3)
+    ac._add_bm_box(bm, (cx, cy + cd * 0.5, z_m), (cw, 0.12, 0.008), 3)
+    ac._add_bm_box(bm, (cx, cy - cd * 0.5, z_m), (cw, 0.12, 0.008), 3)
+    ac._add_bm_box(bm, (cx - cw * 0.5, cy, z_m + 0.002), (0.12, cd, 0.008), 3)
+    ac._add_bm_box(bm, (cx + cw * 0.5, cy, z_m + 0.002), (0.12, cd, 0.008), 3)
+    ac._add_bm_box(bm, (cx, cy, z_m), (cw, 0.12, 0.008), 3)
     _add_circle_ring(bm, cx, cy, 1.75, 0.10, z_m, z_m + 0.008, 3)
-    # Blue basketball hoop stanchions on North & South baselines (drone #14/#15)
+
+    # Free-throw boxes, free-throw circles, 3-point arcs, and detailed basketball hoops on N & S baselines
     for sign in (-1.0, 1.0):
-        by = cy + sign * (cd * 0.5 + 0.85)
-        ac._add_bm_box(bm, (cx, by, z_p + 1.55), (0.14, 0.14, 3.1), 4)
-        ac._add_bm_box(bm, (cx, by - sign * 0.75, z_p + 3.05), (1.75, 0.08, 1.05), 3)
+        base_y = cy + sign * (cd * 0.5)
+        ft_y = base_y - sign * 5.2
+        # Free-throw key outline
+        ac._add_bm_box(bm, (cx, ft_y, z_m + 0.002), (4.4, 0.10, 0.008), 3)
+        ac._add_bm_box(bm, (cx - 2.2, 0.5 * (base_y + ft_y), z_m + 0.002), (0.10, 5.2, 0.008), 3)
+        ac._add_bm_box(bm, (cx + 2.2, 0.5 * (base_y + ft_y), z_m + 0.002), (0.10, 5.2, 0.008), 3)
+        _add_circle_ring(bm, cx, ft_y, 1.65, 0.09, z_m, z_m + 0.008, 3)
+        # 3-point arc (14 segments centered at hoop)
+        hoop_y = base_y - sign * 1.25
+        r3 = min(5.6, cw * 0.44)
+        n_arc = 14
+        for k in range(n_arc):
+            a0 = (math.pi if sign > 0 else 0.0) + math.pi * (k / n_arc)
+            a1 = (math.pi if sign > 0 else 0.0) + math.pi * ((k + 1) / n_arc)
+            am = 0.5 * (a0 + a1)
+            seg_l = 2.0 * r3 * math.sin(math.pi / (2.0 * n_arc)) + 0.04
+            ax = cx + r3 * math.cos(am)
+            ay = hoop_y + r3 * math.sin(am)
+            ac._add_bm_box(bm, (ax, ay, z_m + 0.002), (seg_l, 0.10, 0.008), 3, rot_euler=(0, 0, am + math.pi * 0.5))
+
+        # Detailed basketball stanchion: blue steel column + cantilevered arm + angled brace + backboard + orange rim + net
+        by = base_y + sign * 0.90
+        ac._add_bm_box(bm, (cx, by, z_p + 1.55), (0.16, 0.16, 3.10), 4)
+        ac._add_bm_box(bm, (cx, by - sign * 0.45, z_p + 3.02), (0.12, 0.95, 0.12), 4)
+        ac._add_bm_box(bm, (cx, by - sign * 0.38, z_p + 2.55), (0.08, 0.95, 0.08), 4, rot_euler=(sign * 0.65, 0.0, 0.0))
+        ac._add_bm_box(bm, (cx, by - sign * 0.90, z_p + 3.12), (1.80, 0.07, 1.05), 3)
+        # Orange steel rim + white open net cone
+        rim_y = by - sign * 1.18
+        ac._add_bm_cyl(bm, (cx, rim_y, z_p + 2.86), 0.24, 0.24, 0.04, segments=12, mat_idx=6)
+        ac._add_bm_cyl(bm, (cx, rim_y, z_p + 2.66), 0.14, 0.22, 0.36, segments=10, mat_idx=3)
 
 
-def _build_sw_plaza_and_hall(mats: dict, trees: dict, col: bpy.types.Collection) -> None:
+def _build_sw_plaza_and_hall(mats: dict, trees: dict, props: dict, col: bpy.types.Collection) -> None:
     """Build 3-band outdoor multi-sport courts (5 concrete + 5 painted basketball + 6 fenced
     volleyball/badminton courts), 3F SW Building (AI 智能自习室), Kindergarten Yard & Pond Parking Yard."""
     sw = config.ZONES["sports_west"]
@@ -332,11 +360,11 @@ def _build_sw_plaza_and_hall(mats: dict, trees: dict, col: bpy.types.Collection)
     for i in range(6):
         vcx = vb_x0 + (i + 0.5) * slot_w
         vw_c, vd_c = min(slot_w - 2.4, 9.5), min((c3y2 - c3y1) - 4.8, 16.5)
-        ac._add_bm_box(bm_p, (vcx, b3_cy + vd_c * 0.5, z_m), (vw_c, 0.10, 0.008), 3)
-        ac._add_bm_box(bm_p, (vcx, b3_cy - vd_c * 0.5, z_m), (vw_c, 0.10, 0.008), 3)
-        ac._add_bm_box(bm_p, (vcx - vw_c * 0.5, b3_cy, z_m + 0.002), (0.10, vd_c, 0.008), 3)
-        ac._add_bm_box(bm_p, (vcx + vw_c * 0.5, b3_cy, z_m + 0.002), (0.10, vd_c, 0.008), 3)
-        ac._add_bm_box(bm_p, (vcx, b3_cy, z_m), (vw_c, 0.10, 0.008), 3)
+        ac._add_bm_box(bm_p, (vcx, b3_cy + vd_c * 0.5, z_m), (vw_c, 0.14, 0.008), 3)
+        ac._add_bm_box(bm_p, (vcx, b3_cy - vd_c * 0.5, z_m), (vw_c, 0.14, 0.008), 3)
+        ac._add_bm_box(bm_p, (vcx - vw_c * 0.5, b3_cy, z_m + 0.002), (0.14, vd_c, 0.008), 3)
+        ac._add_bm_box(bm_p, (vcx + vw_c * 0.5, b3_cy, z_m + 0.002), (0.14, vd_c, 0.008), 3)
+        ac._add_bm_box(bm_p, (vcx, b3_cy, z_m), (vw_c, 0.14, 0.008), 3)
         # Sleek open-wire net: thin white top tape + slender dark mesh bars on posts (no opaque white wall!)
         ac._add_bm_cyl(bm_p, (vcx - vw_c * 0.5 - 0.3, b3_cy, z_p + 1.15), 0.04, 0.04, 2.3, segments=6, mat_idx=5)
         ac._add_bm_cyl(bm_p, (vcx + vw_c * 0.5 + 0.3, b3_cy, z_p + 1.15), 0.04, 0.04, 2.3, segments=6, mat_idx=5)
@@ -345,14 +373,18 @@ def _build_sw_plaza_and_hall(mats: dict, trees: dict, col: bpy.types.Collection)
         for k_m in range(6):
             mx_m = vcx - vw_c * 0.45 + (vw_c * 0.90) * (k_m / 5.0)
             ac._add_bm_box(bm_p, (mx_m, b3_cy, z_p + 1.85), (0.022, 0.022, 0.72), 5)
-    # Wire-mesh perimeter fence posts & top/mid rails around Band 3 volleyball courts
+    # Clean anchored north boundary fence ONLY (removed extra bisecting south fence protruding into walkway!)
     fh_f = 3.2
-    for fy_f in (c3y1 + 0.5, c3y2 - 0.5):
-        ac._add_bm_box(bm_p, (0.5 * (vb_x0 + c3x2), fy_f, z_p + fh_f), (c3x2 - vb_x0, 0.07, 0.07), 5)
-        ac._add_bm_box(bm_p, (0.5 * (vb_x0 + c3x2), fy_f, z_p + fh_f * 0.5), (c3x2 - vb_x0, 0.05, 0.05), 5)
-        for px_f in range(int(vb_x0), int(c3x2), 5):
-            ac._add_bm_box(bm_p, (float(px_f), fy_f, z_p + fh_f * 0.5), (0.07, 0.07, fh_f), 5)
-    # Outdoor fitness/horizontal bars on far west end of Band 3 (drone #14/#31)
+    fy_north = c3y2 - 0.5
+    fence_x1 = c3x2 - 1.5
+    ac._add_bm_box(bm_p, (0.5 * (vb_x0 + fence_x1), fy_north, z_p + fh_f), (fence_x1 - vb_x0, 0.07, 0.07), 5)
+    ac._add_bm_box(bm_p, (0.5 * (vb_x0 + fence_x1), fy_north, z_p + fh_f * 0.5), (fence_x1 - vb_x0, 0.05, 0.05), 5)
+    n_posts = max(4, int((fence_x1 - vb_x0) / 5.0))
+    for pi in range(n_posts + 1):
+        px_f = vb_x0 + (fence_x1 - vb_x0) * (pi / n_posts)
+        ac._add_bm_box(bm_p, (px_f, fy_north, z_p + fh_f * 0.5), (0.08, 0.08, fh_f), 5)
+    # Outdoor fitness/horizontal bars on far west end of Band 3 seated on a terracotta safety pad
+    ac._add_bm_box(bm_p, (c3x1 + 5.5, b3_cy - 2.75, z_p + 0.015), (9.0, 5.2, 0.03), 2)
     for k in range(4):
         fx = c3x1 + 2.5 + k * 2.0
         ac._add_bm_cyl(bm_p, (fx, b3_cy - 4.0, z_p + 1.25), 0.04, 0.04, 2.5, segments=6, mat_idx=4)
@@ -366,9 +398,16 @@ def _build_sw_plaza_and_hall(mats: dict, trees: dict, col: bpy.types.Collection)
             mats["Mat_Concrete_Light"], mats["Mat_Court_Turquoise"],
             mats["Mat_Court_Terracotta"], mats["Mat_White_Sign"],
             mats["Mat_Sign_Blue"], mats["Mat_Black_Iron"],
+            mats["Mat_Rim_Orange"],
         ],
         col,
     )
+
+    # Complete the South Half of the West-Campus Tree Belt (between SW courts and West teaching wings, drone #28-#34)
+    rng_sw = random.Random(319)
+    for ti, ty in enumerate(range(int(py1 + 4), int(py2 - 2), 8), 1):
+        sc = rng_sw.uniform(1.08, 1.40)
+        ac.place_instance(trees["camphor"], f"Tree_SWCourtBelt_{ti:02d}", (px2 + 4.2, float(ty), 0.02), col, scale=(sc, sc, sc), rot_z=rng_sw.uniform(0, 6.28))
 
     # 2. SW 3-Story Frontage Building (3F = 12.0 m + parapet = 13.2 m, drone #14/#15/#28/#33/#34)
     bm_h = bmesh.new()
@@ -477,9 +516,13 @@ def _build_sw_plaza_and_hall(mats: dict, trees: dict, col: bpy.types.Collection)
             "SW_Parking_Yard",
             (0.5 * (pkx1 + pkx2), 0.5 * (pky1 + pky2), config.ELEV["plaza"] - 0.03),
             (pkx2 - pkx1, pky2 - pky1, 0.06),
-            mats["Mat_Concrete_Light"],
+            mats["Mat_Asphalt"],
             col,
         )
+        # Parked cars on SW hall apron (drone #28)
+        car_keys = ("car_white", "car_silver", "car_dark")
+        for ci, cy_c in enumerate(range(int(pky1 + 5), int(pky2 - 5), 6), 1):
+            ac.place_instance(props[car_keys[ci % 3]], f"SW_Car_{ci:02d}", (0.5 * (pkx1 + pkx2), float(cy_c), config.ELEV["plaza"]), col, rot_z=math.pi * 0.5)
 
 
 def build_zone_sports_west(mats: dict, trees: dict, props: dict) -> bpy.types.Collection:
@@ -488,5 +531,14 @@ def build_zone_sports_west(mats: dict, trees: dict, props: dict) -> bpy.types.Co
     col = ac.get_or_create_collection("Z3_Sports_And_West")
     tx1, ty1, tx2, ty2 = _build_running_track(mats, col)
     _build_rostrum_and_fence(tx1, ty1, tx2, ty2, mats, trees, col)
-    _build_sw_plaza_and_hall(mats, trees, col)
+    # 4 Track stadium floodlight masts flanking the 300m oval
+    cy_t = 0.5 * (ty1 + ty2)
+    for fi, (fx, fy, rot_z) in enumerate((
+        (tx1 - 13.5, cy_t - 34.0, -math.pi * 0.5),
+        (tx1 - 13.5, cy_t + 34.0, -math.pi * 0.5),
+        (tx2 + 3.2, cy_t - 34.0, math.pi * 0.5),
+        (tx2 + 3.2, cy_t + 34.0, math.pi * 0.5),
+    ), 1):
+        ac.place_instance(props["floodlight_pole"], f"Track_Floodlight_{fi:02d}", (fx, fy, 0.0), col, rot_z=rot_z)
+    _build_sw_plaza_and_hall(mats, trees, props, col)
     return col
