@@ -712,38 +712,4 @@ def build_zone_north_living(mats: dict, trees: dict, props: dict) -> tuple[bpy.t
         sc = rng.uniform(0.90, 1.15)
         ac.place_instance(trees["camphor"], f"Tree_Living_{t_idx:02d}", (-14.5, ty_gap, 0.02), col_dorm, scale=(sc, sc, sc), rot_z=rng.uniform(0, 6.28))
 
-    # 10. Subtle Low-Poly Surrounding Urban Context (strictly outside perimeter walls so horizon views look grounded)
-    col_ctx = ac.get_or_create_collection("Z5_Exterior_Context")
-    bm_ctx = bmesh.new()
-    # Surrounding perimeter asphalt roads (West & East urban lanes)
-    ac._add_bm_box(bm_ctx, (wx0 - 9.0, 145.0, config.ELEV["road"] - 0.14), (14.0, 340.0, 0.28), 0)
-    ac._add_bm_box(bm_ctx, (wx1 + 10.0, 225.0, config.ELEV["road"] - 0.14), (16.0, 480.0, 0.28), 0)
-    # Low-poly muted residential / school context massing outside West, North, and East boundaries
-    ctx_blocks = [
-        # West off-campus low-rise residential blocks (strictly x < -198)
-        (-222.0, 65.0, 28.0, 16.0, 14.0, 2), (-222.0, 115.0, 28.0, 16.0, 14.0, 2),
-        (-222.0, 175.0, 28.0, 18.0, 16.0, 1), (-222.0, 235.0, 30.0, 16.0, 14.0, 2),
-        # NW & North off-campus residential apartment blocks (strictly north of stepped north wall)
-        (-135.0, 330.0, 48.0, 15.0, 18.0, 1), (-135.0, 368.0, 48.0, 15.0, 18.0, 1),
-        (-45.0, 412.0, 52.0, 16.0, 18.0, 1), (40.0, 482.0, 55.0, 16.0, 18.0, 1),
-        # East neighbor school / urban buildings (strictly x > 100)
-        (125.0, 65.0, 34.0, 16.0, 15.0, 1), (125.0, 130.0, 34.0, 16.0, 15.0, 1),
-        (125.0, 210.0, 36.0, 18.0, 15.0, 1), (125.0, 305.0, 36.0, 18.0, 18.0, 1),
-        (125.0, 395.0, 36.0, 16.0, 18.0, 1),
-    ]
-    for bx, by, bw, bd, bh, rmat in ctx_blocks:
-        ac._add_bm_box(bm_ctx, (bx, by, bh * 0.5), (bw, bd, bh), 1)
-        ac._add_bm_box(bm_ctx, (bx, by, bh + 0.15), (bw - 0.5, bd - 0.5, 0.30), rmat)
-    ac.finalize_bmesh(
-        "Exterior_Urban_Context",
-        bm_ctx,
-        [mats["Mat_Asphalt"], mats["Mat_Context_Wall"], mats["Mat_Roof_Blue"]],
-        col_ctx,
-    )
-    # Distant outer treeline belt framing horizon along West & East roads
-    for ti, ty in enumerate(range(15, 290, 22), 1):
-        ac.place_instance(trees["camphor"], f"Ctx_Tree_W_{ti:02d}", (wx0 - 18.5, float(ty), 0.02), col_ctx, scale=(1.2, 1.2, 1.2), rot_z=ti * 1.1)
-    for ti, ty in enumerate(range(15, 440, 24), 1):
-        ac.place_instance(trees["camphor"], f"Ctx_Tree_E_{ti:02d}", (wx1 + 21.0, float(ty), 0.02), col_ctx, scale=(1.2, 1.2, 1.2), rot_z=ti * 1.7)
-
     return col_ne, col_dorm
