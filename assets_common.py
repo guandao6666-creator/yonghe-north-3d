@@ -36,7 +36,7 @@ def _add_bm_box(
     ret = bmesh.ops.create_cube(bm, size=1.0, matrix=m)
     verts = ret["verts"]
     vset = set(verts)
-    for f in bm.faces:
+    for f in {f for v in verts for f in v.link_faces}:
         if all(v in vset for v in f.verts):
             f.material_index = mat_idx
 
@@ -64,8 +64,9 @@ def _add_bm_cyl(
         depth=height,
         matrix=m,
     )
-    vset = set(ret["verts"])
-    for f in bm.faces:
+    verts = ret["verts"]
+    vset = set(verts)
+    for f in {f for v in verts for f in v.link_faces}:
         if all(v in vset for v in f.verts):
             f.material_index = mat_idx
 
@@ -93,7 +94,7 @@ def _add_bm_ico(
             scale = 1.0 + rng.uniform(-jitter, jitter)
             v.co = Vector((cx, cy, cz)) + d * scale
     vset = set(verts)
-    for f in bm.faces:
+    for f in {f for v in verts for f in v.link_faces}:
         if all(v in vset for v in f.verts):
             f.material_index = mat_idx
 
