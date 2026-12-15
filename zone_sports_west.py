@@ -412,6 +412,10 @@ def _build_sw_plaza_and_hall(mats: dict, trees: dict, col: bpy.types.Collection)
     for sh_x in (hcx - hw * 0.26, hcx + hw * 0.26):
         ac._add_bm_box(bm_h, (sh_x, hcy + hd * 0.22, total_h + 1.55), (6.5, 5.2, 2.9), 7)
         ac._add_bm_box(bm_h, (sh_x, hcy + hd * 0.22, total_h + 3.06), (6.8, 5.5, 0.16), 6)
+    # Rooftop exhaust curbs & solar/vent equipment on SW Building roof
+    for rx in (hcx - hw * 0.36, hcx - hw * 0.10, hcx + hw * 0.10, hcx + hw * 0.36):
+        ac._add_bm_box(bm_h, (rx, hcy - hd * 0.15, total_h + 0.52), (1.4, 1.4, 0.58), 5)
+        ac._add_bm_box(bm_h, (rx, hcy - hd * 0.15, total_h + 0.88), (1.65, 1.65, 0.14), 9)
 
     ac.finalize_bmesh(
         "SW_Frontage_Building",

@@ -384,15 +384,51 @@ def create_material_library() -> dict[str, bpy.types.Material]:
         "Mat_Marking_Yellow", (0.78, 0.56, 0.05, 1.0), roughness=0.55
     )
 
-    # 6. Roofs (dark charcoal bitumen tar + weathered concrete), Flags, Bulletin, Solar
-    mats["Mat_Roof_Tar"] = _add_noise_pbr(
-        "Mat_Roof_Tar",
-        base_col=(0.052, 0.054, 0.058, 1.0),
-        alt_col=(0.036, 0.038, 0.042, 1.0),
-        roughness=0.86,
-        noise_scale=4.5,
-        bump_strength=0.12,
-    )
+    # 6. Roofs (realistic weathered bitumen membrane with seam bands & stained concrete), Flags, Bulletin, Solar
+    # Procedural weathered tar roof with subtle waterproofing membrane seams & damp patches (works in EEVEE + Cycles)
+    tar_mat, nt, bsdf, _ = _new_mat("Mat_Roof_Tar")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    wave = nt.nodes.new("ShaderNodeTexWave")
+    wave.wave_type = "BANDS"
+    wave.bands_direction = "X"
+    wave.inputs["Scale"].default_value = 0.85
+    wave.inputs["Distortion"].default_value = 0.25
+    wave.inputs["Detail"].default_value = 2.0
+    noise_lg = nt.nodes.new("ShaderNodeTexNoise")
+    noise_lg.inputs["Scale"].default_value = 0.14
+    noise_lg.inputs["Detail"].default_value = 6.0
+    noise_lg.inputs["Roughness"].default_value = 0.65
+    noise_sm = nt.nodes.new("ShaderNodeTexNoise")
+    noise_sm.inputs["Scale"].default_value = 4.5
+    noise_sm.inputs["Detail"].default_value = 8.0
+    mix_col = nt.nodes.new("ShaderNodeMix")
+    mix_col.data_type = "RGBA"
+    mix_col.inputs["A"].default_value = (0.042, 0.044, 0.048, 1.0)
+    mix_col.inputs["B"].default_value = (0.088, 0.090, 0.094, 1.0)
+    mix_seam = nt.nodes.new("ShaderNodeMix")
+    mix_seam.data_type = "RGBA"
+    mix_seam.inputs["B"].default_value = (0.028, 0.030, 0.033, 1.0)
+    mix_seam.inputs["Factor"].default_value = 0.30
+    map_r = nt.nodes.new("ShaderNodeMapRange")
+    map_r.inputs["To Min"].default_value = 0.68
+    map_r.inputs["To Max"].default_value = 0.94
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.16
+    bump.inputs["Distance"].default_value = 0.02
+    nt.links.new(tc.outputs["Object"], wave.inputs["Vector"])
+    nt.links.new(tc.outputs["Object"], noise_lg.inputs["Vector"])
+    nt.links.new(tc.outputs["Object"], noise_sm.inputs["Vector"])
+    nt.links.new(noise_lg.outputs["Fac"], mix_col.inputs["Factor"])
+    nt.links.new(mix_col.outputs["Result"], mix_seam.inputs["A"])
+    nt.links.new(wave.outputs["Fac"], mix_seam.inputs["Factor"])
+    nt.links.new(mix_seam.outputs["Result"], bsdf.inputs["Base Color"])
+    nt.links.new(noise_lg.outputs["Fac"], map_r.inputs["Value"])
+    nt.links.new(map_r.outputs["Result"], bsdf.inputs["Roughness"])
+    nt.links.new(noise_sm.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    mats["Mat_Roof_Tar"] = tar_mat
+
     mats["Mat_Roof_Tile_Red"] = _add_noise_pbr(
         "Mat_Roof_Tile_Red",
         base_col=(0.24, 0.062, 0.042, 1.0),
@@ -401,13 +437,69 @@ def create_material_library() -> dict[str, bpy.types.Material]:
         noise_scale=18.0,
         bump_strength=0.16,
     )
-    mats["Mat_Roof_Grey"] = _add_noise_pbr(
-        "Mat_Roof_Grey",
-        base_col=(0.24, 0.245, 0.235, 1.0),
-        alt_col=(0.18, 0.185, 0.18, 1.0),
-        roughness=0.86,
-        noise_scale=3.0,
-        bump_strength=0.10,
+    # Weathered concrete roof with expansion joint grid & rain-stain variation
+    rg_mat, nt, bsdf, _ = _new_mat("Mat_Roof_Grey")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    brick_g = nt.nodes.new("ShaderNodeTexBrick")
+    brick_g.offset = 0.0
+    brick_g.inputs["Color1"].default_value = (0.28, 0.285, 0.275, 1.0)
+    brick_g.inputs["Color2"].default_value = (0.23, 0.235, 0.228, 1.0)
+    brick_g.inputs["Mortar"].default_value = (0.11, 0.112, 0.110, 1.0)
+    brick_g.inputs["Scale"].default_value = 0.28
+    brick_g.inputs["Brick Width"].default_value = 1.0
+    brick_g.inputs["Row Height"].default_value = 1.0
+    brick_g.inputs["Mortar Size"].default_value = 0.012
+    noise_g = nt.nodes.new("ShaderNodeTexNoise")
+    noise_g.inputs["Scale"].default_value = 0.22
+    noise_g.inputs["Detail"].default_value = 6.0
+    mix_g = nt.nodes.new("ShaderNodeMix")
+    mix_g.data_type = "RGBA"
+    mix_g.blend_type = "MULTIPLY"
+    mix_g.inputs["B"].default_value = (0.72, 0.72, 0.70, 1.0)
+    map_g = nt.nodes.new("ShaderNodeMapRange")
+    map_g.inputs["To Min"].default_value = 0.0
+    map_g.inputs["To Max"].default_value = 0.45
+    bump_g = nt.nodes.new("ShaderNodeBump")
+    bump_g.inputs["Strength"].default_value = 0.14
+    bump_g.inputs["Distance"].default_value = 0.02
+    nt.links.new(tc.outputs["Object"], brick_g.inputs["Vector"])
+    nt.links.new(tc.outputs["Object"], noise_g.inputs["Vector"])
+    nt.links.new(noise_g.outputs["Fac"], map_g.inputs["Value"])
+    nt.links.new(map_g.outputs["Result"], mix_g.inputs["Factor"])
+    nt.links.new(brick_g.outputs["Color"], mix_g.inputs["A"])
+    nt.links.new(mix_g.outputs["Result"], bsdf.inputs["Base Color"])
+    nt.links.new(brick_g.outputs["Fac"], bump_g.inputs["Height"])
+    nt.links.new(bump_g.outputs["Normal"], bsdf.inputs["Normal"])
+    bsdf.inputs["Roughness"].default_value = 0.84
+    mats["Mat_Roof_Grey"] = rg_mat
+
+    # Galvanized sheet metal & muted industrial HVAC housing materials
+    mats["Mat_Galvanized_Metal"] = _add_noise_pbr(
+        "Mat_Galvanized_Metal",
+        base_col=(0.56, 0.58, 0.60, 1.0),
+        alt_col=(0.44, 0.46, 0.49, 1.0),
+        roughness=0.38,
+        metallic=0.82,
+        noise_scale=12.0,
+        bump_strength=0.05,
+    )
+    mats["Mat_HVAC_BlueGrey"] = _add_noise_pbr(
+        "Mat_HVAC_BlueGrey",
+        base_col=(0.14, 0.24, 0.34, 1.0),
+        alt_col=(0.10, 0.18, 0.26, 1.0),
+        roughness=0.45,
+        metallic=0.45,
+        noise_scale=8.0,
+        bump_strength=0.04,
+    )
+    mats["Mat_HVAC_SteelDark"] = _add_noise_pbr(
+        "Mat_HVAC_SteelDark",
+        base_col=(0.16, 0.17, 0.18, 1.0),
+        alt_col=(0.11, 0.12, 0.13, 1.0),
+        roughness=0.48,
+        metallic=0.72,
+        noise_scale=10.0,
+        bump_strength=0.05,
     )
     mats["Mat_Flag_Red"] = _add_simple_pbr("Mat_Flag_Red", (0.58, 0.018, 0.015, 1.0), roughness=0.72)
     mats["Mat_Flag_Blue"] = _add_simple_pbr("Mat_Flag_Blue", (0.03, 0.24, 0.52, 1.0), roughness=0.72)
@@ -430,26 +522,50 @@ def create_material_library() -> dict[str, bpy.types.Material]:
     )
     mats["Mat_Foliage_Cedar"] = _add_noise_pbr(
         "Mat_Foliage_Cedar",
-        base_col=(0.022, 0.082, 0.032, 1.0),
-        alt_col=(0.038, 0.115, 0.044, 1.0),
-        roughness=0.80,
-        noise_scale=14.0,
-        bump_strength=0.16,
+        base_col=(0.018, 0.072, 0.028, 1.0),
+        alt_col=(0.034, 0.108, 0.040, 1.0),
+        roughness=0.82,
+        noise_scale=16.0,
+        bump_strength=0.20,
+    )
+    mats["Mat_Foliage_Cedar_Light"] = _add_noise_pbr(
+        "Mat_Foliage_Cedar_Light",
+        base_col=(0.038, 0.125, 0.044, 1.0),
+        alt_col=(0.058, 0.160, 0.056, 1.0),
+        roughness=0.76,
+        noise_scale=16.0,
+        bump_strength=0.18,
     )
     mats["Mat_Foliage_Camphor"] = _add_noise_pbr(
         "Mat_Foliage_Camphor",
-        base_col=(0.034, 0.120, 0.032, 1.0),
-        alt_col=(0.060, 0.165, 0.042, 1.0),
-        roughness=0.74,
-        noise_scale=10.0,
-        bump_strength=0.14,
+        base_col=(0.026, 0.095, 0.024, 1.0),
+        alt_col=(0.048, 0.140, 0.034, 1.0),
+        roughness=0.76,
+        noise_scale=12.0,
+        bump_strength=0.18,
+    )
+    mats["Mat_Foliage_Camphor_Light"] = _add_noise_pbr(
+        "Mat_Foliage_Camphor_Light",
+        base_col=(0.056, 0.175, 0.042, 1.0),
+        alt_col=(0.090, 0.225, 0.054, 1.0),
+        roughness=0.70,
+        noise_scale=14.0,
+        bump_strength=0.16,
     )
     mats["Mat_Foliage_Willow"] = _add_noise_pbr(
         "Mat_Foliage_Willow",
-        base_col=(0.065, 0.175, 0.042, 1.0),
-        alt_col=(0.095, 0.220, 0.055, 1.0),
+        base_col=(0.055, 0.165, 0.036, 1.0),
+        alt_col=(0.095, 0.225, 0.052, 1.0),
         roughness=0.76,
-        noise_scale=12.0,
+        noise_scale=14.0,
+        bump_strength=0.14,
+    )
+    mats["Mat_Foliage_Willow_Light"] = _add_noise_pbr(
+        "Mat_Foliage_Willow_Light",
+        base_col=(0.095, 0.235, 0.055, 1.0),
+        alt_col=(0.135, 0.280, 0.072, 1.0),
+        roughness=0.72,
+        noise_scale=16.0,
         bump_strength=0.12,
     )
     mats["Mat_Foliage_Blossom"] = _add_noise_pbr(

@@ -14,11 +14,14 @@ def configure_cycles_optix(
     """Configure Blender 5.3.1 Cycles with OptiX GPU (RTX 5060) and OpenImageDenoise."""
     scene.render.engine = "CYCLES"
     scene.cycles.samples = samples
+    scene.cycles.preview_samples = 16
+    scene.cycles.use_preview_denoising = True
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.adaptive_threshold = 0.02
     scene.cycles.use_denoising = True
     try:
         scene.cycles.denoiser = "OPENIMAGEDENOISE"
+        scene.cycles.preview_denoiser = "OPTIX"
     except Exception:
         pass
     scene.cycles.max_bounces = 8

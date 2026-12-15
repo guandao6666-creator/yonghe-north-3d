@@ -559,10 +559,10 @@ def _build_entry_axis_and_plaza(mats: dict, trees: dict, props: dict, col: bpy.t
     for idx, loc in enumerate(lamp_locs, 1):
         ac.place_instance(props["bronze_lamp"], f"Lamp_Entry_{idx:02d}", loc, col)
 
-    # 8. Tall Organic Deodar Cedars flanking Flag Plaza (drone #02/#22)
-    cedar_locs = [(-17.0, 62.5), (17.0, 62.5), (-17.2, 74.0), (17.2, 74.0), (-16.8, 84.5), (16.8, 84.5)]
+    # 8. Tall Organic Deodar Cedars flanking Flag Plaza (cleanly clear of East/West N-S wing walls!)
+    cedar_locs = [(-15.2, 62.5), (15.2, 62.5), (-15.4, 74.0), (15.4, 74.0), (-15.2, 84.5), (15.2, 84.5)]
     for idx, (cx, cy) in enumerate(cedar_locs, 1):
-        sc = 1.05 if idx <= 2 else 0.95
+        sc = 0.88 if idx <= 2 else 0.82
         ac.place_instance(trees["cedar"], f"Tree_Plaza_Cedar_{idx:02d}", (cx, cy, z_p), col, scale=(sc, sc, sc), rot_z=idx * 1.1)
 
 
