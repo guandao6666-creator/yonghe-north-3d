@@ -113,26 +113,46 @@ def _build_ground_with_pond_cutouts(
     ac._add_bm_box(bm, (104.0, 22.5, z0 - 0.50), (52.0, 45.0, 1.0), 0)     # x: 78..130
     ac._add_bm_box(bm, (0.0, 22.5, z0 - 0.50), (48.0, 45.0, 1.0), 0)       # x: -24..24 (entry corridor)
 
-    # Lawn patches around the two heart ponds using fine grid cells skipping inside ponds
-    for gx0, gx1, gy0, gy1, poly in (
-        (-66.0, -24.0, 0.0, 45.0, west_pts),
-        (24.0, 78.0, 0.0, 45.0, east_pts),
+    # Smooth radial bridge lawn surrounding each heart pond (zero intrusion into water, zero gaps)
+    z_lawn = config.ELEV["lawn"]
+    for gx0, gx1, gy0, gy1, pcx, pcy, poly in (
+        (-66.0, -24.0, 0.0, 45.0, -44.5, 24.5, west_pts),
+        (24.0, 78.0, 0.0, 45.0, 51.0, 22.0, east_pts),
     ):
-        nx, ny = 28, 30
-        dx = (gx1 - gx0) / nx
-        dy = (gy1 - gy0) / ny
-        for ix in range(nx):
-            for iy in range(ny):
-                cx = gx0 + (ix + 0.5) * dx
-                cy = gy0 + (iy + 0.5) * dy
-                if not _point_in_poly(cx, cy, poly):
-                    ac._add_bm_box(bm, (cx, cy, config.ELEV["lawn"] - 0.25), (dx + 0.02, dy + 0.02, 0.50), 1)
+        n = len(poly)
+        inner_v = []
+        outer_v = []
+        for px, py in poly:
+            vx, vy = px - pcx, py - pcy
+            ln = math.hypot(vx, vy) + 1e-6
+            ux, uy = vx / ln, vy / ln
+            # Start right on the stone coping rim (0.55m outside pond water edge)
+            ix = px + ux * 0.55
+            iy = py + uy * 0.55
+            # Ray-cast from (pcx, pcy) along (ux, uy) to garden bounding rectangle [gx0,gx1] x [gy0,gy1]
+            t_max = 1e9
+            if ux > 1e-6:
+                t_max = min(t_max, (gx1 - pcx) / ux)
+            elif ux < -1e-6:
+                t_max = min(t_max, (gx0 - pcx) / ux)
+            if uy > 1e-6:
+                t_max = min(t_max, (gy1 - pcy) / uy)
+            elif uy < -1e-6:
+                t_max = min(t_max, (gy0 - pcy) / uy)
+            ox = pcx + ux * t_max
+            oy = pcy + uy * t_max
+            inner_v.append(bm.verts.new((ix, iy, z_lawn)))
+            outer_v.append(bm.verts.new((ox, oy, z_lawn)))
+        for i in range(n):
+            j = (i + 1) % n
+            f = bm.faces.new((inner_v[i], outer_v[i], outer_v[j], inner_v[j]))
+            f.material_index = 1
 
     return ac.finalize_bmesh("Campus_Ground", bm, [mats["Mat_Concrete_Light"], mats["Mat_Lawn_Grass"]], col)
 
 
 def _build_beihuan_road(mats: dict, col: bpy.types.Collection) -> None:
-    """Build South Beihuan Road (王审知大道 / 北环路) with curbs, lane dashes, and forecourt."""
+    """Build South Beihuan Road (王审知大道 / 北环路) with curbs, lane dashes, and exposed gate forecourt."""
     sr = config.ZONES["south_road"]
     rx_c = 0.5 * (sr["x_min"] + sr["x_max"])
     rx_w = sr["x_max"] - sr["x_min"]
@@ -143,8 +163,12 @@ def _build_beihuan_road(mats: dict, col: bpy.types.Collection) -> None:
     bm = bmesh.new()
     # Asphalt roadway
     ac._add_bm_box(bm, (rx_c, ry_c, z_rd - 0.15), (rx_w, ry_d, 0.30), 0)
-    # North & south sidewalks + granite curbs
-    ac._add_bm_box(bm, (rx_c, sr["y_max"] + 3.8, z_rd + 0.08), (rx_w, 7.6, 0.26), 1)
+    # North sidewalk SPLIT around gate forecourt [-26, +26] so dark asphalt apron & markings are exposed
+    w_w = -26.0 - sr["x_min"]
+    e_w = sr["x_max"] - 26.0
+    ac._add_bm_box(bm, (sr["x_min"] + w_w * 0.5, sr["y_max"] + 3.8, z_rd + 0.08), (w_w, 7.6, 0.26), 1)
+    ac._add_bm_box(bm, (26.0 + e_w * 0.5, sr["y_max"] + 3.8, z_rd + 0.08), (e_w, 7.6, 0.26), 1)
+    # South sidewalk
     ac._add_bm_box(bm, (rx_c, sr["y_min"] - 3.5, z_rd + 0.08), (rx_w, 7.0, 0.26), 1)
     # Double yellow center divider
     ac._add_bm_box(bm, (rx_c, ry_c - 0.18, z_rd + 0.02), (rx_w - 4.0, 0.15, 0.02), 2)
@@ -155,11 +179,11 @@ def _build_beihuan_road(mats: dict, col: bpy.types.Collection) -> None:
         while x < sr["x_max"] - 6.0:
             ac._add_bm_box(bm, (x, ly, z_rd + 0.02), (5.5, 0.14, 0.02), 3)
             x += 12.0
-    # Gate asphalt forecourt apron connecting road to gate opening
-    ac._add_bm_box(bm, (0.0, -5.8, z_rd + 0.08), (52.0, 9.6, 0.18), 0)
-    # Diagonal crosshatch markings in front of gate
+    # Exposed dark asphalt gate forecourt apron (Z_top = +0.02)
+    ac._add_bm_box(bm, (0.0, -5.8, -0.07), (52.0, 9.6, 0.18), 0)
+    # Exposed yellow diagonal crosshatch markings on forecourt (Z_top = +0.036)
     for i in range(-10, 11):
-        ac._add_bm_box(bm, (i * 1.4, -7.8, z_rd + 0.18), (0.14, 2.2, 0.02), 2, rot_euler=(0, 0, math.radians(35)))
+        ac._add_bm_box(bm, (i * 1.4, -7.8, 0.028), (0.14, 2.2, 0.016), 2, rot_euler=(0, 0, math.radians(35)))
 
     ac.finalize_bmesh(
         "Beihuan_Road",
@@ -269,13 +293,13 @@ def _build_main_gate(mats: dict, props: dict, col: bpy.types.Collection) -> None
         col,
     )
 
-    # 4. Security Bollards (16) & Granite Stone Spheres (14) on forecourt apron
+    # 4. Security Bollards (16) & Granite Stone Spheres (14) seated cleanly atop forecourt (Z = +0.02)
     for i in range(16):
         bx = -11.5 + i * 1.55
-        ac.place_instance(props["bollard"], f"Gate_Bollard_{i+1:02d}", (bx, -6.8, -0.02), col)
+        ac.place_instance(props["bollard"], f"Gate_Bollard_{i+1:02d}", (bx, -6.8, 0.02), col)
     for i in range(14):
         sx = -10.4 + i * 1.65
-        ac.place_instance(props["stone_sphere"], f"Gate_Sphere_{i+1:02d}", (sx, -4.0, -0.02), col)
+        ac.place_instance(props["stone_sphere"], f"Gate_Sphere_{i+1:02d}", (sx, -4.0, 0.02), col)
 
 
 def _build_entry_axis_and_plaza(mats: dict, trees: dict, props: dict, col: bpy.types.Collection) -> None:
@@ -283,16 +307,15 @@ def _build_entry_axis_and_plaza(mats: dict, trees: dict, props: dict, col: bpy.t
     U-shaped grid-paved Flag-Raising Plaza, motto plinth, and 3 silver flagpoles."""
     z_p = config.ELEV["plaza"]
 
-    # 1. Entry paved corridor (y: 0..61.6) & U-shaped Flag-Raising Plaza (y: 61.6..89.2)
+    # 1. Entry paved corridor (y: 0..61.5) abutting U-shaped Flag-Raising Plaza (y: 61.5..89.5) with zero overlap
     bm_pl = bmesh.new()
-    # Entry dual driveway + plaza main light grey paving
-    ac._add_bm_box(bm_pl, (0.0, 31.0, z_p - 0.04), (30.5, 62.0, 0.08), 0)
-    ac._add_bm_box(bm_pl, (0.0, 75.5, z_p - 0.04), (37.0, 28.5, 0.08), 0)
-    # Darker grey orthogonal grid accent bands on Flag-Raising Plaza (aerial-campus.jpg)
+    ac._add_bm_box(bm_pl, (0.0, 30.75, z_p - 0.04), (30.5, 61.5, 0.08), 0)
+    ac._add_bm_box(bm_pl, (0.0, 75.50, z_p - 0.04), (37.0, 28.0, 0.08), 0)
+    # Darker grey orthogonal grid accent bands on Flag-Raising Plaza (stepped 2mm to prevent coplanar intersection)
     for gx in (-15.0, -9.0, -3.0, 3.0, 9.0, 15.0):
-        ac._add_bm_box(bm_pl, (gx, 75.5, z_p + 0.008), (0.38, 27.6, 0.012), 1)
+        ac._add_bm_box(bm_pl, (gx, 75.5, z_p + 0.006), (0.38, 27.6, 0.012), 1)
     for gy in (63.0, 69.0, 75.0, 81.0, 87.0):
-        ac._add_bm_box(bm_pl, (0.0, gy, z_p + 0.008), (36.0, 0.38, 0.012), 1)
+        ac._add_bm_box(bm_pl, (0.0, gy, z_p + 0.009), (36.0, 0.38, 0.012), 1)
     ac.finalize_bmesh("Plaza_FlagPaving", bm_pl, [mats["Mat_Concrete_Light"], mats["Mat_Concrete_Dark"]], col)
 
     # 2. Central Rectangular Reflecting Pool (y: 10..21) - 4 hollow rim walls + exposed emerald water

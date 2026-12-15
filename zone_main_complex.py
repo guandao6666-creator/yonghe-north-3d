@@ -48,7 +48,7 @@ def _build_arch_window(
             u = math.cos(am) * rad_ring
             vz = z_base + math.sin(am) * rad_ring
             if facing in ("SOUTH", "NORTH"):
-                ac._add_bm_box(bm, (cx + u, y_face + sign * 0.09, vz), (seg_len, 0.16, thick), 0, rot_euler=(0.0, am - math.pi * 0.5, 0.0))
+                ac._add_bm_box(bm, (cx + u, y_face + sign * 0.09, vz), (seg_len, 0.16, thick), 0, rot_euler=(0.0, math.pi * 0.5 - am, 0.0))
             else:
                 ac._add_bm_box(bm, (y_face + sign * 0.09, cx + u, vz), (0.16, seg_len, thick), 0, rot_euler=(am - math.pi * 0.5, 0.0, 0.0))
 
@@ -424,8 +424,9 @@ def build_zone_main_complex(mats: dict, trees: dict) -> bpy.types.Collection:
     ac.build_open_corridor_wing("Wing_E3_Zhixing", e3x0, e3y0, e3x1 - 8.0, e3y1, wf, wfh, mats, col, "SOUTH", num_bays=7)
     ac.build_stair_tower("Tower_E3_Zhixing", e3x1 - 4.0, 0.5 * (e3y0 + e3y1), 8.2, (e3y1 - e3y0) + 0.8, wf + 1, wfh, mats, col, "SOUTH", config.BUILDING_NAMES["e3"], "RIGHT")
 
-    # 6. Central N-S Covered Skybridge linking Dexin to Row 3 + Outer End Links
+    # 6. Central N-S Covered Skybridge linking Dexin to Row 3 + Row 3 Central Bridge + Outer End Links
     _build_ns_return_corridor("Central_Skybridge", -6.5, 6.5, mc["dexin_y"][1], w3y0, 4, wfh, mats, col)
+    ac.build_open_corridor_wing("Row3_Central_Bridge", w3x1, w3y0, e3x0, w3y1, 4, wfh, mats, col, "SOUTH", num_bays=5)
     _build_ns_return_corridor("Outer_Link_W2_W3", -24.5, -19.0, mc["w2"][3], w3y0, 4, wfh, mats, col)
     _build_ns_return_corridor("Outer_Link_E2_E3", 19.0, 24.5, mc["e2"][3], e3y0, 4, wfh, mats, col)
 

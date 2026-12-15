@@ -54,11 +54,14 @@ def _add_brick_shader(
     noise.inputs["Scale"].default_value = 2.5
     noise.inputs["Detail"].default_value = 6.0
 
+    map_r = nt.nodes.new("ShaderNodeMapRange")
+    map_r.inputs["To Min"].default_value = 0.0
+    map_r.inputs["To Max"].default_value = 0.28
+
     mix_col = nt.nodes.new("ShaderNodeMix")
     mix_col.data_type = "RGBA"
     mix_col.blend_type = "MULTIPLY"
-    mix_col.inputs["Factor"].default_value = 0.16
-    mix_col.inputs["B"].default_value = (0.82, 0.78, 0.76, 1.0)
+    mix_col.inputs["B"].default_value = (0.76, 0.72, 0.70, 1.0)
 
     bump = nt.nodes.new("ShaderNodeBump")
     bump.inputs["Strength"].default_value = bump_strength
@@ -71,6 +74,8 @@ def _add_brick_shader(
     nt.links.new(sep.outputs["Z"], comb.inputs["Y"])
     nt.links.new(comb.outputs["Vector"], brick.inputs["Vector"])
     nt.links.new(tex_coord.outputs["Object"], noise.inputs["Vector"])
+    nt.links.new(noise.outputs["Fac"], map_r.inputs["Value"])
+    nt.links.new(map_r.outputs["Result"], mix_col.inputs["Factor"])
     nt.links.new(brick.outputs["Color"], mix_col.inputs["A"])
     nt.links.new(mix_col.outputs["Result"], bsdf.inputs["Base Color"])
     nt.links.new(brick.outputs["Fac"], bump.inputs["Height"])

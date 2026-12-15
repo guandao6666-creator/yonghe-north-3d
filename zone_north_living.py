@@ -174,8 +174,10 @@ def _build_courtyard_hall(
             ac._add_framed_window(bm, (wx, y_max + 0.03, zm), 3.6, 2.1, "NORTH", 2, 3, 4, cols=3, rows=2)
         for j in range(n_y):
             wy = y_min + 3.0 + (d - 6.0) * (j + 0.5) / n_y
-            # Leave center bay clear on Hexin west top floor for semicircular arched window
-            if not (with_hexin_arch and fl == floors - 1 and abs(wy - cy) < 5.5):
+            # Leave clear brick zones on Hexin west facade for 5F arched window AND 2F-4F vertical plaque
+            skip_arch = with_hexin_arch and fl == floors - 1 and abs(wy - cy) < 5.5
+            skip_plaque = with_hexin_arch and (1 <= fl <= 3) and abs(wy - (cy - 8.0)) < 3.2
+            if not (skip_arch or skip_plaque):
                 ac._add_framed_window(bm, (x_min - 0.03, wy, zm), 3.6, 2.1, "WEST", 2, 3, 4, cols=3, rows=2)
             ac._add_framed_window(bm, (x_max + 0.03, wy, zm), 3.6, 2.1, "EAST", 2, 3, 4, cols=3, rows=2)
 
@@ -303,17 +305,18 @@ def build_zone_north_living(mats: dict, trees: dict, props: dict) -> tuple[bpy.t
         col_dorm,
     )
 
-    # 7. Campus Internal Spine Roads & Paved Walkways
+    # 7. Campus Internal Spine Roads & Paved Walkways (non-overlapping, strictly clear of 300m track)
     bm_rd = bmesh.new()
     z_p = config.ELEV["plaza"]
     # Central N-S spine boulevard between dorms & NE halls (x: -11.5..+2.0, y: 162..452)
-    ac._add_bm_box(bm_rd, (-4.8, 307.0, z_p - 0.03), (13.5, 290.0, 0.06), 0)
-    # West N-S dorm service road (x: -95.5..-82.5, y: 162..452)
-    ac._add_bm_box(bm_rd, (-89.0, 307.0, z_p - 0.03), (12.5, 290.0, 0.06), 0)
-    # E-W cross avenue between main teaching complex and north living zone (y: 198..210)
-    ac._add_bm_box(bm_rd, (-35.0, 204.0, z_p - 0.03), (220.0, 11.0, 0.06), 0)
-    # NE south paved plaza between Row 3 East & Canteen
-    ac._add_bm_box(bm_rd, (35.0, 185.0, z_p - 0.03), (72.0, 44.0, 0.06), 0)
+    ac._add_bm_box(bm_rd, (-4.75, 307.0, z_p - 0.03), (13.5, 290.0, 0.06), 0)
+    # West N-S dorm service road strictly north of running track (x: -95.25..-82.75, y: 292..452)
+    ac._add_bm_box(bm_rd, (-89.0, 372.0, z_p - 0.03), (12.5, 160.0, 0.06), 0)
+    # E-W cross avenue strictly east of track fence (x: -82.0..+75.0, y: 204.2..210.5), split cleanly around N-S spine
+    ac._add_bm_box(bm_rd, (-46.75, 207.35, z_p - 0.03), (70.5, 6.3, 0.06), 0)
+    ac._add_bm_box(bm_rd, (38.5, 207.35, z_p - 0.03), (73.0, 6.3, 0.06), 0)
+    # NE south paved plaza abutting central spine & cross avenue with zero overlap (x: 2.0..75.0, y: 162..204.2)
+    ac._add_bm_box(bm_rd, (38.5, 183.1, z_p - 0.03), (73.0, 42.2, 0.06), 0)
     ac.finalize_bmesh("Campus_Internal_Roads", bm_rd, [mats["Mat_Concrete_Light"]], col_dorm)
 
     # 8. Campus Perimeter Boundary Walls (West, North, East, and South flanking wings)

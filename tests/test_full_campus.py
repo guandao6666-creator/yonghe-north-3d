@@ -11,8 +11,8 @@ import cameras_render
 
 
 def run_tests():
-    save_path = os.path.join(PROJECT_ROOT, "yonghe_north.blend")
     render_dir = os.path.join(PROJECT_ROOT, "renders_test")
+    save_path = os.path.join(render_dir, "yonghe_north_test.blend")
 
     out_blend = build_campus.build_full_campus(
         save_path=save_path,

@@ -185,14 +185,8 @@ def create_cylinder(
     return obj
 
 
-_FONT_CACHE: dict[str, bpy.types.VectorFont] = {}
-
-
 def _load_font(font_key: str) -> bpy.types.VectorFont:
-    path = config.FONTS[font_key]
-    if path not in _FONT_CACHE or _FONT_CACHE[path].name not in bpy.data.fonts:
-        _FONT_CACHE[path] = bpy.data.fonts.load(path, check_existing=True)
-    return _FONT_CACHE[path]
+    return bpy.data.fonts.load(config.FONTS[font_key], check_existing=True)
 
 
 def create_3d_text(
@@ -236,11 +230,17 @@ def create_3d_text(
     bpy.data.objects.remove(tmp_obj)
     bpy.data.curves.remove(curve)
 
+    if len(mesh.vertices) == 0:
+        bpy.data.meshes.remove(mesh)
+        raise RuntimeError(f"create_3d_text produced empty mesh for '{name}' (text={text!r})")
+
     obj = bpy.data.objects.new(name, mesh)
     obj.location = location
     obj.rotation_euler = tuple(math.radians(a) for a in rotation_deg)
     col.objects.link(obj)
     bpy.context.view_layer.update()
+    if any(d <= 1e-4 for d in obj.dimensions):
+        raise RuntimeError(f"create_3d_text produced degenerate zero-size mesh for '{name}': dims={obj.dimensions}")
     return obj
 
 

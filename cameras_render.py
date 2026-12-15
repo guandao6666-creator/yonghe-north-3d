@@ -42,6 +42,7 @@ def configure_cycles_optix(
     scene.view_settings.exposure = -0.10
 
     backend_used = "CPU"
+    scene.cycles.device = "CPU"
     prefs = bpy.context.preferences.addons.get("cycles")
     if prefs is not None:
         cp = prefs.preferences
@@ -151,6 +152,8 @@ def render_all_cameras(
     res_y: int = 900,
 ) -> list[str]:
     """Render all cameras with Cycles OptiX into output_dir and return saved PNG paths."""
+    if not cameras:
+        return []
     os.makedirs(output_dir, exist_ok=True)
     scene = bpy.context.scene
     backend = configure_cycles_optix(scene, samples=samples, res_x=res_x, res_y=res_y)

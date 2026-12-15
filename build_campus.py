@@ -48,7 +48,14 @@ def build_full_campus(
     print(f"SAVED BLEND: {save_path} ({os.path.getsize(save_path) / (1024*1024):.2f} MB)", flush=True)
 
     if render_dir is not None:
-        target_cams = [c for c in cameras if not only_cams or c.name in only_cams]
+        if only_cams:
+            known = {c.name for c in cameras}
+            unknown = [n for n in only_cams if n not in known]
+            if unknown:
+                raise ValueError(f"Unknown camera name(s) in only_cams: {unknown}. Known: {sorted(known)}")
+            target_cams = [c for c in cameras if c.name in only_cams]
+        else:
+            target_cams = cameras
         cameras_render.render_all_cameras(target_cams, render_dir, samples=samples, res_x=res_x, res_y=res_y)
 
     return save_path
