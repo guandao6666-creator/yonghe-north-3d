@@ -653,184 +653,279 @@ def _add_branch_seg(
             f.material_index = mat_idx
 
 
+def _add_smooth_trunk(
+    bm: bmesh.types.BMesh,
+    rings: list[tuple[float, float, float, float]],
+    segments: int = 10,
+    mat_idx: int = 0,
+) -> None:
+    """Loft a continuous multi-ring tapered trunk/branch with ZERO internal caps
+    so smooth shading has no dark horizontal seams."""
+    if len(rings) < 2:
+        return
+    ring_verts = []
+    for cx, cy, cz, rad in rings:
+        rv = []
+        for i in range(segments):
+            ang = 2.0 * math.pi * i / segments
+            rv.append(bm.verts.new((cx + math.cos(ang) * rad, cy + math.sin(ang) * rad, cz)))
+        ring_verts.append(rv)
+    for r_idx in range(len(ring_verts) - 1):
+        r0 = ring_verts[r_idx]
+        r1 = ring_verts[r_idx + 1]
+        for i in range(segments):
+            ni = (i + 1) % segments
+            f = bm.faces.new((r0[i], r0[ni], r1[ni], r1[i]))
+            f.material_index = mat_idx
+            f.smooth = True
+    top_f = bm.faces.new(tuple(ring_verts[-1]))
+    top_f.material_index = mat_idx
+
+
+def _add_leaf_blade(
+    bm: bmesh.types.BMesh,
+    pos: tuple[float, float, float],
+    direction: Vector,
+    length: float,
+    width: float,
+    mat_idx: int,
+    roll: float = 0.0,
+) -> None:
+    """Add a crisp 4-vert 3D diamond leaf/twig-cluster blade oriented along `direction`."""
+    d = direction.normalized() if direction.length > 1e-5 else Vector((0.0, 0.0, 1.0))
+    ref = Vector((0.0, 0.0, 1.0)) if abs(d.z) < 0.92 else Vector((1.0, 0.0, 0.0))
+    side = d.cross(ref).normalized()
+    up = side.cross(d).normalized()
+    if abs(roll) > 1e-4:
+        cr, sr = math.cos(roll), math.sin(roll)
+        side, up = side * cr + up * sr, up * cr - side * sr
+    p0 = Vector(pos)
+    v_base = bm.verts.new(p0)
+    v_left = bm.verts.new(p0 + d * (length * 0.46) - side * (width * 0.5) + up * (width * 0.14))
+    v_tip = bm.verts.new(p0 + d * length - up * (length * 0.08))
+    v_right = bm.verts.new(p0 + d * (length * 0.46) + side * (width * 0.5) + up * (width * 0.14))
+    f = bm.faces.new((v_base, v_left, v_tip, v_right))
+    f.material_index = mat_idx
+
+
+def _add_leaf_cloud(
+    bm: bmesh.types.BMesh,
+    center: tuple[float, float, float],
+    radius: tuple[float, float, float],
+    count: int,
+    leaf_len: float,
+    leaf_w: float,
+    mat_dark: int,
+    mat_light: int,
+    rng: random.Random,
+    droop: float = 0.0,
+    light_bias: float = 0.5,
+) -> None:
+    """Populate an organic 3D cloud of angled leaf-cluster blades around `center`."""
+    cx, cy, cz = center
+    rx, ry, rz = radius
+    for _ in range(count):
+        # Random direction on unit sphere
+        u = rng.uniform(-1.0, 1.0)
+        phi = rng.uniform(0.0, 2.0 * math.pi)
+        s = math.sqrt(max(0.0, 1.0 - u * u))
+        nx, ny, nz = s * math.cos(phi), s * math.sin(phi), u
+        dist = rng.uniform(0.35, 1.0)
+        px = cx + nx * rx * dist
+        py = cy + ny * ry * dist
+        pz = cz + nz * rz * dist
+        d = Vector((nx + rng.uniform(-0.35, 0.35), ny + rng.uniform(-0.35, 0.35), nz - droop + rng.uniform(-0.3, 0.3)))
+        ll = leaf_len * rng.uniform(0.78, 1.25)
+        lw = leaf_w * rng.uniform(0.78, 1.25)
+        mat_i = mat_light if (nz > (0.35 - light_bias * 0.7) or rng.random() < light_bias * 0.45) else mat_dark
+        _add_leaf_blade(bm, (px, py, pz), d, ll, lw, mat_i, roll=rng.uniform(-1.4, 1.4))
+
+
 def create_tree_prototypes(mats: dict) -> dict[str, bpy.types.Object]:
-    """Create 6 high-detail organic instanced vegetation prototypes with branching trunks,
-    two-tone layered leafy canopies, hanging willow curtains, feathery cedars, and fan-blade palms."""
+    """Create 6 high-detail organic instanced vegetation prototypes with seamless tapered
+    branching trunks and real 3D layered leaf-cluster blades (lightweight, crisp up close
+    in both EEVEE and Cycles, zero balloon/blob artifacts)."""
     pcol = _make_prototype_collection()
     rng = random.Random(42)
     trees: dict[str, bpy.types.Object] = {}
 
-    # 1. Deodar Cedar (雪松) - graceful tapered trunk + 8 tiers of drooping feathery branch sprays
+    # 1. Deodar Cedar (雪松) - seamless tapered trunk + 11 tiers of feathery drooping needle-spray boughs
     bm = bmesh.new()
-    _add_branch_seg(bm, (0, 0, 0.0), (0.04, -0.03, 4.5), 0.36, 0.24, segments=8, mat_idx=0)
-    _add_branch_seg(bm, (0.04, -0.03, 4.5), (-0.02, 0.02, 9.2), 0.24, 0.11, segments=7, mat_idx=0)
-    _add_branch_seg(bm, (-0.02, 0.02, 9.2), (0.0, 0.0, 13.0), 0.11, 0.03, segments=6, mat_idx=0)
+    _add_smooth_trunk(
+        bm,
+        [(0.0, 0.0, -0.05, 0.42), (0.01, -0.01, 0.8, 0.33), (0.03, -0.02, 4.5, 0.22), (-0.02, 0.02, 9.2, 0.10), (0.0, 0.0, 12.9, 0.025)],
+        segments=10, mat_idx=0,
+    )
     tiers = [
-        (2.3, 3.3, 8), (3.7, 3.0, 8), (5.1, 2.65, 7), (6.5, 2.25, 7),
-        (7.9, 1.85, 6), (9.3, 1.42, 6), (10.6, 1.00, 5), (11.7, 0.62, 4),
+        (1.9, 3.25, 10), (2.9, 3.05, 10), (3.9, 2.82, 9), (4.9, 2.58, 9),
+        (5.9, 2.30, 8), (6.9, 2.02, 8), (7.9, 1.72, 7), (8.9, 1.42, 7),
+        (9.9, 1.12, 6), (10.8, 0.82, 5), (11.7, 0.52, 4),
     ]
     for idx_t, (zc, rad, n_boughs) in enumerate(tiers):
-        # Inner dark core
-        _add_bm_ico(bm, (0.0, 0.0, zc + 0.15), (rad * 0.45, rad * 0.45, 0.55), subdivisions=1, mat_idx=1, jitter=0.18, rng=rng)
+        # Small dark inner core so trunk never looks hollow
+        _add_bm_ico(bm, (0.0, 0.0, zc + 0.1), (rad * 0.32, rad * 0.32, 0.55), subdivisions=1, mat_idx=1, jitter=0.15, rng=rng)
         for bi in range(n_boughs):
-            ang = 2.0 * math.pi * bi / n_boughs + idx_t * 0.55 + rng.uniform(-0.18, 0.18)
+            ang = 2.0 * math.pi * bi / n_boughs + idx_t * 0.65 + rng.uniform(-0.14, 0.14)
             ca, sa = math.cos(ang), math.sin(ang)
             b_len = rad * rng.uniform(0.85, 1.12)
-            # Visible wooden branch arm drooping slightly outward
-            p_mid = (ca * b_len * 0.52, sa * b_len * 0.52, zc - 0.18)
-            p_tip = (ca * b_len, sa * b_len, zc - 0.38 + rng.uniform(-0.12, 0.12))
-            if idx_t < 5:
-                _add_branch_seg(bm, (0, 0, zc + 0.08), p_mid, 0.075, 0.035, segments=5, mat_idx=0)
-            # Inner shaded foliage pad + outer sunlit feathery tip pad
-            _add_bm_ico(bm, p_mid, (b_len * 0.34, b_len * 0.28, 0.34), subdivisions=1, mat_idx=1, jitter=0.28, rng=rng)
-            _add_bm_ico(bm, p_tip, (b_len * 0.28, b_len * 0.24, 0.26), subdivisions=1, mat_idx=2, jitter=0.30, rng=rng)
-            # Side twig tuft for jagged organic silhouette
-            side_ang = ang + rng.choice((-0.38, 0.38))
-            _add_bm_ico(
-                bm,
-                (math.cos(side_ang) * b_len * 0.78, math.sin(side_ang) * b_len * 0.78, zc - 0.26),
-                (b_len * 0.22, b_len * 0.20, 0.24),
-                subdivisions=1, mat_idx=2, jitter=0.28, rng=rng,
-            )
-    _add_bm_ico(bm, (0.0, 0.0, 12.8), (0.42, 0.42, 0.78), subdivisions=1, mat_idx=2, jitter=0.25, rng=rng)
+            p_mid = (ca * b_len * 0.52, sa * b_len * 0.52, zc - 0.16)
+            if idx_t < 6:
+                _add_branch_seg(bm, (0.0, 0.0, zc + 0.06), p_mid, 0.065, 0.025, segments=5, mat_idx=0)
+            # Feathery needle-spray blades fanning along each drooping bough
+            n_sprays = max(6, int(b_len * 4.2))
+            for si in range(n_sprays):
+                u = (si + 0.3) / n_sprays
+                r_s = b_len * (0.22 + 0.82 * u)
+                z_s = zc + 0.10 - 0.42 * (u ** 1.3) + rng.uniform(-0.12, 0.12)
+                side_off = rng.uniform(-0.28, 0.28) * (1.0 - 0.35 * u)
+                px = ca * r_s - sa * side_off
+                py = sa * r_s + ca * side_off
+                s_ang = ang + rng.uniform(-0.55, 0.55)
+                d_vec = Vector((math.cos(s_ang), math.sin(s_ang), -0.32 + rng.uniform(-0.18, 0.22)))
+                ll = rng.uniform(0.42, 0.72) * (1.05 - 0.3 * u)
+                lw = rng.uniform(0.24, 0.40)
+                mat_i = 2 if (u > 0.52 or idx_t >= 7) else 1
+                _add_leaf_blade(bm, (px, py, z_s), d_vec, ll, lw, mat_i, roll=rng.uniform(-0.6, 0.6))
+    # Feathery spire tip
+    _add_leaf_cloud(bm, (0.0, 0.0, 12.55), (0.35, 0.35, 0.72), 26, 0.42, 0.22, 1, 2, rng, droop=-0.4, light_bias=0.7)
     trees["cedar"] = finalize_bmesh(
         "Proto_Tree_Cedar", bm,
         [mats["Mat_Bark"], mats["Mat_Foliage_Cedar"], mats["Mat_Foliage_Cedar_Light"]],
-        pcol, smooth=True,
+        pcol, smooth=False,
     )
 
-    # 2. Camphor Tree (香樟) - forked bark trunk + 4 primary limbs + ~48 layered two-tone leafy crown tufts
+    # 2. Camphor Tree (香樟) - seamless flared trunk + 6 forked limbs + ~1000 crisp 3D leafy cluster blades
     bm = bmesh.new()
-    # Slight natural lean in trunk + root flare
-    _add_branch_seg(bm, (0, 0, 0.0), (0.06, 0.04, 1.3), 0.40, 0.29, segments=8, mat_idx=0)
-    _add_branch_seg(bm, (0.06, 0.04, 1.3), (0.02, -0.02, 3.2), 0.29, 0.22, segments=8, mat_idx=0)
-    # 5 forked primary limbs spreading into crown
+    _add_smooth_trunk(
+        bm,
+        [(0.0, 0.0, -0.05, 0.44), (0.02, 0.02, 0.65, 0.32), (0.05, 0.03, 1.8, 0.26), (0.02, -0.02, 3.15, 0.21)],
+        segments=10, mat_idx=0,
+    )
     limb_specs = [
-        (0.25, 2.25, 5.2), (1.50, 2.15, 5.4), (2.75, 2.35, 5.1),
-        (4.05, 2.10, 5.5), (5.30, 2.20, 5.0),
+        (0.20, 2.35, 5.1), (1.25, 2.25, 5.3), (2.30, 2.40, 5.0),
+        (3.35, 2.20, 5.4), (4.40, 2.30, 5.1), (5.45, 2.15, 5.2),
     ]
+    cloud_centers = [(0.0, 0.0, 6.7, 1.45, 0.80)]
     for ang, dist, top_z in limb_specs:
         ca, sa = math.cos(ang), math.sin(ang)
-        p_elbow = (ca * dist * 0.55, sa * dist * 0.55, 4.15)
+        p_elbow = (ca * dist * 0.54, sa * dist * 0.54, 4.05)
         p_end = (ca * dist, sa * dist, top_z)
-        _add_branch_seg(bm, (0.02, -0.02, 3.05), p_elbow, 0.16, 0.10, segments=6, mat_idx=0)
-        _add_branch_seg(bm, p_elbow, p_end, 0.10, 0.05, segments=5, mat_idx=0)
-        # Secondary fork twig
-        ang2 = ang + 0.45
-        _add_branch_seg(bm, p_elbow, (math.cos(ang2) * dist * 0.95, math.sin(ang2) * dist * 0.95, top_z + 0.65), 0.07, 0.03, segments=5, mat_idx=0)
+        _add_branch_seg(bm, (0.02, -0.02, 2.95), p_elbow, 0.14, 0.085, segments=7, mat_idx=0)
+        _add_branch_seg(bm, p_elbow, p_end, 0.085, 0.04, segments=6, mat_idx=0)
+        cloud_centers.append((p_end[0], p_end[1], p_end[2] + 0.35, 1.25, 0.55))
+        for da, z_off in ((-0.46, 0.55), (0.46, 0.72), (0.0, 1.15)):
+            ang2 = ang + da
+            p_sub = (math.cos(ang2) * dist * 1.05, math.sin(ang2) * dist * 1.05, top_z + z_off)
+            _add_branch_seg(bm, p_elbow, p_sub, 0.06, 0.025, segments=5, mat_idx=0)
+            cloud_centers.append((p_sub[0], p_sub[1], p_sub[2] + 0.20, 1.10, 0.65 if z_off > 0.6 else 0.45))
 
-    # Inner shaded crown core (12 medium dark-green clusters)
-    for i in range(12):
-        ang = 2.0 * math.pi * i / 12.0 + rng.uniform(-0.2, 0.2)
-        r = rng.uniform(0.4, 1.9)
-        zc = rng.uniform(4.8, 6.6)
-        _add_bm_ico(
-            bm, (math.cos(ang) * r, math.sin(ang) * r, zc),
-            (rng.uniform(1.05, 1.45), rng.uniform(1.05, 1.45), rng.uniform(0.85, 1.15)),
-            subdivisions=1, mat_idx=1, jitter=0.26, rng=rng,
-        )
-    # Outer sunlit dappled crown puffs (36 smaller varied light/mid-green clusters)
-    for i in range(36):
-        phi = rng.uniform(0.0, 2.0 * math.pi)
-        u_elev = rng.uniform(-0.18, 0.92)
-        r_shell = rng.uniform(2.1, 3.35) * math.sqrt(max(0.12, 1.0 - u_elev * u_elev * 0.72))
-        px = math.cos(phi) * r_shell
-        py = math.sin(phi) * r_shell
-        pz = 5.45 + u_elev * 2.35 + rng.uniform(-0.22, 0.22)
-        s = rng.uniform(0.62, 1.08)
-        mat_i = 2 if (u_elev > 0.22 or i % 3 == 0) else 1
-        _add_bm_ico(bm, (px, py, pz), (s * 1.12, s * 1.05, s * 0.82), subdivisions=1, mat_idx=mat_i, jitter=0.28, rng=rng)
+    # Recessed dark inner canopy core (small & hidden inside leaf clouds for rich depth)
+    for i in range(6):
+        a = 2.0 * math.pi * i / 6.0
+        _add_bm_ico(bm, (math.cos(a) * 1.15, math.sin(a) * 1.15, 5.35), (0.85, 0.85, 0.68), subdivisions=1, mat_idx=1, jitter=0.18, rng=rng)
+    _add_bm_ico(bm, (0.0, 0.0, 5.85), (1.15, 1.15, 0.85), subdivisions=1, mat_idx=1, jitter=0.15, rng=rng)
+
+    # Rich layered 3D leafy twig-cluster blades across all 25 branchlet clouds (~950 blades)
+    for cx, cy, cz, rad, lb in cloud_centers:
+        _add_leaf_cloud(bm, (cx, cy, cz), (rad, rad, rad * 0.82), 38, 0.48, 0.32, 1, 2, rng, droop=0.10, light_bias=lb)
+
     trees["camphor"] = finalize_bmesh(
         "Proto_Tree_Camphor", bm,
         [mats["Mat_Bark"], mats["Mat_Foliage_Camphor"], mats["Mat_Foliage_Camphor_Light"]],
-        pcol, smooth=True,
+        pcol, smooth=False,
     )
 
-    # 3. Weeping Willow (垂柳) - curved leaning trunk + airy upper crown + 32 slender cascading willow curtains
+    # 3. Weeping Willow (垂柳) - seamless leaning trunk + leafy crown + 42 delicate cascading leaf-strand garlands
     bm = bmesh.new()
-    _add_branch_seg(bm, (0.0, 0.0, 0.0), (0.22, 0.05, 2.2), 0.34, 0.24, segments=8, mat_idx=0)
-    _add_branch_seg(bm, (0.22, 0.05, 2.2), (0.45, -0.05, 4.3), 0.24, 0.14, segments=7, mat_idx=0)
-    for ang in (0.4, 1.9, 3.5, 5.0):
-        _add_branch_seg(bm, (0.40, -0.04, 3.9), (0.40 + math.cos(ang) * 2.2, math.sin(ang) * 2.2, 5.4), 0.11, 0.04, segments=5, mat_idx=0)
-    # Multi-cluster airy upper dome
-    for i in range(18):
-        ang = 2.0 * math.pi * i / 18.0 + rng.uniform(-0.15, 0.15)
-        r = rng.uniform(0.3, 2.6)
-        pz = 5.4 + rng.uniform(-0.4, 1.2)
-        s = rng.uniform(0.65, 1.05)
-        _add_bm_ico(bm, (0.4 + math.cos(ang) * r, math.sin(ang) * r, pz), (s * 1.1, s * 1.0, s * 0.72), subdivisions=1, mat_idx=1 if i % 2 == 0 else 2, jitter=0.26, rng=rng)
-    # 32 slender tapered drooping willow-frond curtains cascading gracefully down
-    for i in range(32):
-        ang = 2.0 * math.pi * i / 32.0 + rng.uniform(-0.08, 0.08)
-        r = rng.uniform(1.85, 3.15)
+    _add_smooth_trunk(
+        bm,
+        [(0.0, 0.0, -0.05, 0.40), (0.08, 0.02, 0.9, 0.30), (0.22, 0.05, 2.3, 0.23), (0.45, -0.05, 4.3, 0.13)],
+        segments=10, mat_idx=0,
+    )
+    for ang in (0.3, 1.55, 2.8, 4.05, 5.3):
+        p_tip = (0.40 + math.cos(ang) * 2.35, math.sin(ang) * 2.35, 5.35)
+        _add_branch_seg(bm, (0.40, -0.04, 3.85), p_tip, 0.105, 0.038, segments=6, mat_idx=0)
+        _add_leaf_cloud(bm, (p_tip[0], p_tip[1], p_tip[2] + 0.35), (1.15, 1.15, 0.85), 34, 0.46, 0.22, 1, 2, rng, droop=0.35, light_bias=0.6)
+    _add_leaf_cloud(bm, (0.40, 0.0, 6.15), (1.55, 1.55, 0.95), 55, 0.48, 0.24, 1, 2, rng, droop=0.25, light_bias=0.7)
+    # 42 delicate weeping garlands made of chained slender drooping willow leaves (NO thick tubes!)
+    for i in range(42):
+        ang = 2.0 * math.pi * i / 42.0 + rng.uniform(-0.07, 0.07)
+        r = rng.uniform(1.65, 3.25)
         dx = 0.4 + math.cos(ang) * r
         dy = math.sin(ang) * r
-        z_start = rng.uniform(4.9, 5.7)
-        drape_len = rng.uniform(2.6, 4.1)
-        mat_i = 2 if i % 2 == 0 else 1
-        # Slender curved 2-segment drooping tassel (very narrow tip!)
-        _add_branch_seg(bm, (dx * 0.92, dy * 0.92, z_start), (dx, dy, z_start - drape_len * 0.55), 0.22, 0.15, segments=5, mat_idx=mat_i)
-        _add_branch_seg(bm, (dx, dy, z_start - drape_len * 0.55), (dx * 1.03, dy * 1.03, z_start - drape_len), 0.15, 0.03, segments=5, mat_idx=mat_i)
+        z_start = rng.uniform(4.85, 5.75)
+        drape_len = rng.uniform(2.6, 4.2)
+        n_leaves = 11
+        # Hair-thin central stem + cascading slender pointed willow leaf blades
+        for li in range(n_leaves):
+            u = li / n_leaves
+            lx = dx + math.cos(ang) * (0.18 * u) + rng.uniform(-0.08, 0.08)
+            ly = dy + math.sin(ang) * (0.18 * u) + rng.uniform(-0.08, 0.08)
+            lz = z_start - drape_len * u
+            mat_i = 2 if (i + li) % 2 == 0 else 1
+            for sgn in (-1.0, 1.0):
+                d_vec = Vector((math.cos(ang + sgn * 0.6) * 0.28, math.sin(ang + sgn * 0.6) * 0.28, -0.95))
+                _add_leaf_blade(bm, (lx, ly, lz), d_vec, rng.uniform(0.38, 0.56), rng.uniform(0.11, 0.16), mat_i, roll=rng.uniform(-1.2, 1.2))
     trees["willow"] = finalize_bmesh(
         "Proto_Tree_Willow", bm,
         [mats["Mat_Bark"], mats["Mat_Foliage_Willow"], mats["Mat_Foliage_Willow_Light"]],
-        pcol, smooth=True,
+        pcol, smooth=False,
     )
 
-    # 4. Flowering Magnolia / Cherry (玉兰/樱花) - airy crooked branches + 26 delicate blossom tufts
+    # 4. Flowering Magnolia / Cherry (玉兰/樱花) - crooked trunk + 480 airy delicate blossom petal clusters
     bm = bmesh.new()
-    _add_branch_seg(bm, (0, 0, 0.0), (0.05, 0.04, 1.9), 0.20, 0.13, segments=7, mat_idx=0)
-    for ang in (0.3, 1.8, 3.4, 4.9):
+    _add_smooth_trunk(
+        bm,
+        [(0.0, 0.0, -0.05, 0.23), (0.02, 0.02, 0.8, 0.17), (0.05, 0.04, 1.9, 0.12)],
+        segments=8, mat_idx=0,
+    )
+    blossom_pts = [(0.05, 0.04, 4.35, 1.05)]
+    for ang in (0.3, 1.55, 2.8, 4.05, 5.3):
         ca, sa = math.cos(ang), math.sin(ang)
-        p1 = (ca * 0.95, sa * 0.95, 3.1)
-        p2 = (ca * 1.75, sa * 1.75, 4.1)
-        _add_branch_seg(bm, (0.05, 0.04, 1.8), p1, 0.09, 0.05, segments=5, mat_idx=0)
-        _add_branch_seg(bm, p1, p2, 0.05, 0.025, segments=5, mat_idx=0)
-    for i in range(26):
-        ang = rng.uniform(0.0, 2.0 * math.pi)
-        r = rng.uniform(0.25, 2.15)
-        pz = rng.uniform(3.1, 4.8)
-        s = rng.uniform(0.38, 0.68)
-        _add_bm_ico(bm, (math.cos(ang) * r, math.sin(ang) * r, pz), (s * 1.1, s * 1.0, s * 0.72), subdivisions=1, mat_idx=1, jitter=0.28, rng=rng)
-    trees["blossom"] = finalize_bmesh("Proto_Tree_Blossom", bm, [mats["Mat_Bark"], mats["Mat_Foliage_Blossom"]], pcol, smooth=True)
+        p1 = (ca * 0.95, sa * 0.95, 3.05)
+        p2 = (ca * 1.85, sa * 1.85, 4.05)
+        _add_branch_seg(bm, (0.05, 0.04, 1.8), p1, 0.085, 0.045, segments=6, mat_idx=0)
+        _add_branch_seg(bm, p1, p2, 0.045, 0.022, segments=5, mat_idx=0)
+        blossom_pts.append((p1[0], p1[1], p1[2] + 0.2, 0.85))
+        blossom_pts.append((p2[0], p2[1], p2[2] + 0.15, 0.95))
+    for bx, by, bz, brad in blossom_pts:
+        _add_leaf_cloud(bm, (bx, by, bz), (brad, brad, brad * 0.72), 42, 0.36, 0.28, 1, 1, rng, droop=0.05, light_bias=0.5)
+    trees["blossom"] = finalize_bmesh("Proto_Tree_Blossom", bm, [mats["Mat_Bark"], mats["Mat_Foliage_Blossom"]], pcol, smooth=False)
 
-    # 5. Windmill Palm (棕榈) - ringed slender trunk + 14 gracefully arching ribbed multi-blade palm fronds
+    # 5. Windmill Palm (棕榈) - seamless slender trunk + 16 gracefully arching ribbed palm fronds
     bm = bmesh.new()
-    _add_branch_seg(bm, (0, 0, 0.0), (0.05, 0.0, 2.3), 0.24, 0.18, segments=8, mat_idx=0)
-    _add_branch_seg(bm, (0.05, 0.0, 2.3), (0.0, 0.0, 4.5), 0.18, 0.15, segments=8, mat_idx=0)
-    for i in range(14):
-        ang = 2.0 * math.pi * i / 14.0 + rng.uniform(-0.08, 0.08)
+    _add_smooth_trunk(
+        bm,
+        [(0.0, 0.0, -0.05, 0.27), (0.03, 0.0, 1.4, 0.21), (0.05, 0.0, 2.9, 0.17), (0.0, 0.0, 4.55, 0.14)],
+        segments=10, mat_idx=0,
+    )
+    for i in range(16):
+        ang = 2.0 * math.pi * i / 16.0 + rng.uniform(-0.07, 0.07)
         ca, sa = math.cos(ang), math.sin(ang)
         elev = 0.55 if i % 2 == 0 else 0.18
-        # Petiole stalk arching out from crown
         p_mid = (ca * 0.95, sa * 0.95, 4.55 + elev * 0.75)
         p_tip = (ca * 1.85, sa * 1.85, 4.45 + elev * 0.35 - 0.32)
-        _add_branch_seg(bm, (0.0, 0.0, 4.42), p_mid, 0.04, 0.025, segments=4, mat_idx=1)
-        # Fan of 5 slender pointed palm leaflets radiating from frond apex
+        _add_branch_seg(bm, (0.0, 0.0, 4.42), p_mid, 0.04, 0.025, segments=5, mat_idx=1)
         for lf in (-2, -1, 0, 1, 2):
             l_ang = ang + lf * 0.24
             lx = p_mid[0] + math.cos(l_ang) * 0.95
             ly = p_mid[1] + math.sin(l_ang) * 0.95
             lz = p_tip[2] - abs(lf) * 0.08
-            _add_branch_seg(bm, p_mid, (lx, ly, lz), 0.09, 0.015, segments=4, mat_idx=1 if lf % 2 == 0 else 2)
+            _add_branch_seg(bm, p_mid, (lx, ly, lz), 0.085, 0.014, segments=4, mat_idx=1 if lf % 2 == 0 else 2)
     trees["palm"] = finalize_bmesh(
         "Proto_Tree_Palm", bm,
         [mats["Mat_Bark"], mats["Mat_Foliage_Cedar"], mats["Mat_Foliage_Cedar_Light"]],
         pcol, smooth=True,
     )
 
-    # 6. Clipped Round Shrub (红叶石楠/黄杨球) - dense cluster of 14 small leafy tufts (no smooth ball!)
+    # 6. Clipped Round Shrub (红叶石楠/黄杨球) - dark inner core + 240 dense tiny 3D leafy blades
     bm = bmesh.new()
-    for i in range(14):
-        ang = 2.0 * math.pi * i / 14.0 + rng.uniform(-0.2, 0.2)
-        r = rng.uniform(0.0, 0.55)
-        pz = rng.uniform(0.32, 0.82)
-        s = rng.uniform(0.28, 0.44)
-        _add_bm_ico(bm, (math.cos(ang) * r, math.sin(ang) * r, pz), (s * 1.1, s * 1.0, s * 0.85), subdivisions=1, mat_idx=0 if i % 2 == 0 else 1, jitter=0.25, rng=rng)
+    _add_bm_ico(bm, (0.0, 0.0, 0.52), (0.55, 0.55, 0.45), subdivisions=1, mat_idx=0, jitter=0.12, rng=rng)
+    _add_leaf_cloud(bm, (0.0, 0.0, 0.55), (0.78, 0.78, 0.56), 240, 0.24, 0.16, 0, 1, rng, droop=0.05, light_bias=0.6)
     trees["shrub_round"] = finalize_bmesh(
         "Proto_Shrub_Round", bm,
         [mats["Mat_Foliage_Camphor"], mats["Mat_Foliage_Camphor_Light"]],
-        pcol, smooth=True,
+        pcol, smooth=False,
     )
 
     return trees

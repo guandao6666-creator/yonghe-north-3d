@@ -164,23 +164,23 @@ def _build_terraced_shop_hall(mats: dict, col: bpy.types.Collection) -> bpy.type
     for sx0, sx1 in ((x1, cx - 3.0), (cx + 3.0, x2)):
         ac._add_bm_box(bm, (0.5 * (sx0 + sx1), ty1 + 0.22, h1 + 0.65), (sx1 - sx0, 0.42, 1.05), 1)
 
-    # Symmetric V-shaped / double exterior staircase on South facade rising from ground to 2F terrace (drone #05)
-    ac._add_bm_box(bm, (cx, ty1 - 1.6, h1 * 0.5), (5.8, 3.2, h1), 1)  # central upper landing pier
+    # Symmetric V-shaped / double exterior staircase on South facade (drone #05):
+    # Red-brick structural under-stair walls, recessed dark central doorway, concrete steps & white-capped brick balustrades
+    ac._add_bm_box(bm, (cx, ty1 - 1.55, h1 * 0.5), (5.8, 3.1, h1), 0)  # red-brick central upper landing pier
+    ac._add_bm_box(bm, (cx, ty1 - 1.55, h1 + 0.12), (6.0, 3.25, 0.24), 1)  # landing concrete slab
+    ac._add_bm_box(bm, (cx, ty1 - 3.12, 1.35), (2.4, 0.18, 2.7), 4)  # recessed dark central entrance under landing
     for sign in (-1.0, 1.0):
-        # 12 stepped flights descending left & right from central landing
-        for st in range(12):
-            u = (st + 0.5) / 12.0
-            sx = cx + sign * (2.9 + u * 7.2)
-            sh = h1 * (1.0 - u * 0.92)
-            ac._add_bm_box(bm, (sx, ty1 - 1.55, sh * 0.5), (0.65, 2.5, sh), 1)
-        # Sloped outer concrete stair handrail wall
-        ac._add_bm_box(
-            bm,
-            (cx + sign * 6.5, ty1 - 2.75, h1 * 0.52 + 0.55),
-            (8.2, 0.22, 0.95),
-            1,
-            rot_euler=(0.0, sign * math.radians(28.0), 0.0),
-        )
+        # 14 crisp concrete steps over red-brick under-stair triangular base
+        for st in range(14):
+            u = (st + 0.5) / 14.0
+            sx = cx + sign * (2.9 + u * 8.4)
+            sh = h1 * (1.0 - u * 0.94)
+            # Red-brick under-stair support + pale concrete step tread
+            ac._add_bm_box(bm, (sx, ty1 - 1.55, max(0.15, (sh - 0.18) * 0.5)), (0.62, 2.7, max(0.30, sh - 0.18)), 0)
+            ac._add_bm_box(bm, (sx, ty1 - 1.55, sh - 0.08), (0.64, 2.78, 0.16), 1)
+            # Stepped red-brick outer balustrade + white concrete coping rail (no protruding wedge!)
+            ac._add_bm_box(bm, (sx, ty1 - 2.95, sh + 0.45), (0.64, 0.22, 0.92), 0)
+            ac._add_bm_box(bm, (sx, ty1 - 2.95, sh + 0.95), (0.68, 0.28, 0.10), 1)
 
     # 1F South shopfront windows under terrace
     for b in range(10):

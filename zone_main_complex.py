@@ -552,17 +552,79 @@ def build_zone_main_complex(mats: dict, trees: dict) -> bpy.types.Collection:
     # Tall lattice steel telecom antenna tower beside NE corner of Zhixing Building (drone #12/#13/#30)
     _build_telecom_tower("Zhixing_Telecom_Tower", e3x1 + 1.5, e3y1 + 2.8, mats, col)
 
-    # 6. Inner Courtyard Lawns, Walkways & Dense Wooded Pocket Grove behind Zhili (drone #05/#12/#13/#30)
+    # 6. Inner Courtyard Lawns & Walkways (between Row 1-2 and Row 2-3)
     bm_c = bmesh.new()
     z_l = config.ELEV["lawn"]
     for cx0, cx1, cy0, cy1 in (
         (-70.0, -27.0, 82.5, 103.5), (27.0, 70.0, 82.5, 103.5),
         (-70.0, -18.0, 122.5, 143.5), (18.0, 70.0, 122.5, 143.5),
-        (-76.0, -14.0, 164.0, 209.0),  # Dense wooded pocket grove between Zhili & Terraced Shop Hall
     ):
         ac._add_bm_box(bm_c, (0.5 * (cx0 + cx1), 0.5 * (cy0 + cy1), z_l - 0.05), (cx1 - cx0, cy1 - cy0, 0.10), 0)
         ac._add_bm_box(bm_c, (0.5 * (cx0 + cx1), 0.5 * (cy0 + cy1), config.ELEV["plaza"] - 0.02), (cx1 - cx0, 2.4, 0.04), 1)
     ac.finalize_bmesh("Courtyard_Lawns_Z2", bm_c, [mats["Mat_Lawn_Grass"], mats["Mat_Concrete_Light"]], col)
+
+    # 7. Landscaped Wooded Pocket Grove between Zhili & Terraced Shop Hall (drone #05/#12/#30)
+    # Framed by raised granite curb, north forecourt paving, meandering stone footpath, benches & garden lamps
+    bm_g = bmesh.new()
+    gx0, gx1, gy0, gy1 = -75.5, -14.5, 164.0, 205.5
+    gcx, gcy = 0.5 * (gx0 + gx1), 0.5 * (gy0 + gy1)
+    gw, gd = gx1 - gx0, gy1 - gy0
+    # Grove lawn bed (mat 0) + raised north concrete forecourt in front of Shop Hall V-stairs (mat 1, +1.5cm above road to avoid coplanar z-fighting)
+    ac._add_bm_box(bm_g, (gcx, gcy, z_l - 0.05), (gw, gd, 0.10), 0)
+    ac._add_bm_box(bm_g, (gcx, 209.25, config.ELEV["plaza"] + 0.015), (gw + 4.0, 7.6, 0.04), 1)
+    # Raised beige-granite perimeter curb framing the wooded garden (mat 2)
+    curb_h, curb_w = 0.18, 0.24
+    for px, py, sx, sy in (
+        (gcx, gy1, gw, curb_w),
+        (gcx, gy0, gw, curb_w),
+        (gx0, gcy, curb_w, gd),
+        (gx1, gcy, curb_w, gd),
+    ):
+        ac._add_bm_box(bm_g, (px, py, z_l + curb_h * 0.5), (sx, sy, curb_h), 2)
+    # Meandering natural stone-slab garden footpath winding gently through the grove
+    path_pts = [
+        (-15.5, 184.0), (-22.0, 186.5), (-30.0, 189.0), (-39.0, 188.5),
+        (-48.0, 185.0), (-57.0, 183.5), (-66.0, 186.0), (-74.0, 188.5),
+    ]
+    for i in range(len(path_pts) - 1):
+        x0p, y0p = path_pts[i]
+        x1p, y1p = path_pts[i + 1]
+        steps = 5
+        for s in range(steps):
+            u = (s + 0.5) / steps
+            sx_p = x0p + (x1p - x0p) * u
+            sy_p = y0p + (y1p - y0p) * u
+            ang = math.atan2(y1p - y0p, x1p - x0p)
+            ac._add_bm_box(bm_g, (sx_p, sy_p, z_l + 0.025), (1.45, 1.95, 0.05), 2, rot_euler=(0.0, 0.0, ang))
+    # Branch path north to Shop Hall V-stairs forecourt
+    for sy_b in range(190, 206, 2):
+        ac._add_bm_box(bm_g, (-38.5 + math.sin(sy_b * 0.25) * 0.8, float(sy_b), z_l + 0.025), (2.0, 1.55, 0.05), 2)
+    # 3 Campus garden park benches tucked along the winding path (timber slats = mat 3, iron legs = mat 4)
+    for bx, by, rot_b in ((-28.0, 191.2, 0.22), (-46.5, 182.6, -0.35), (-60.0, 186.2, 0.25)):
+        ac._add_bm_box(bm_g, (bx, by, z_l + 0.44), (1.75, 0.48, 0.06), 3, rot_euler=(0.0, 0.0, rot_b))
+        ac._add_bm_box(bm_g, (bx - math.sin(rot_b) * 0.22, by + math.cos(rot_b) * 0.22, z_l + 0.72), (1.75, 0.06, 0.36), 3, rot_euler=(0.15, 0.0, rot_b))
+        for dl in (-0.65, 0.65):
+            ac._add_bm_box(bm_g, (bx + math.cos(rot_b) * dl, by + math.sin(rot_b) * dl, z_l + 0.22), (0.08, 0.44, 0.44), 4, rot_euler=(0.0, 0.0, rot_b))
+    # 3 Curved-arm campus garden lampposts along the north curb facing Shop Hall (drone #12)
+    for lx in (-64.0, -45.0, -24.0):
+        ac._add_bm_cyl(bm_g, (lx, gy1 - 0.55, z_l + 2.3), 0.075, 0.05, 4.6, segments=8, mat_idx=5)
+        ac._add_bm_box(bm_g, (lx, gy1 + 0.10, z_l + 4.55), (0.08, 1.35, 0.07), 5)
+        ac._add_bm_box(bm_g, (lx, gy1 + 0.72, z_l + 4.50), (0.28, 0.44, 0.10), 6)
+    # Low trimmed boxwood hedge strips along north & east curbs (drone #05/#12)
+    for hx0, hx1 in ((-73.0, -41.5), (-35.5, -16.5)):
+        ac._add_bm_box(bm_g, (0.5 * (hx0 + hx1), gy1 - 0.85, z_l + 0.38), (hx1 - hx0, 0.85, 0.76), 7)
+    for hy0, hy1 in ((166.5, 181.5), (186.5, 203.0)):
+        ac._add_bm_box(bm_g, (gx1 - 0.85, 0.5 * (hy0 + hy1), z_l + 0.38), (0.85, hy1 - hy0, 0.76), 7)
+    ac.finalize_bmesh(
+        "Pocket_Grove_Landscape",
+        bm_g,
+        [
+            mats["Mat_Lawn_Grass"], mats["Mat_Concrete_Light"], mats["Mat_Granite_Beige"],
+            mats["Mat_Bark"], mats["Mat_Black_Iron"], mats["Mat_Plaster_White"],
+            mats["Mat_Lamp_Globe"], mats["Mat_Foliage_Camphor"],
+        ],
+        col,
+    )
 
     rng = random.Random(77)
     t_idx = 0
@@ -573,18 +635,23 @@ def build_zone_main_complex(mats: dict, trees: dict) -> bpy.types.Collection:
         # Courtyards between Row 2 and Row 3 (keep Cam_04 sightline to Zhixing tower clear)
         (-62, 134, "palm"), (-54, 132, "camphor"), (-42, 136, "blossom"), (-30, 132, "camphor"), (-21, 135, "camphor"),
         (21, 135, "camphor"), (32, 132, "camphor"), (40, 136, "blossom"), (46, 138, "camphor"), (71, 138, "palm"),
+        # Natural multi-species woodland planting in Pocket Grove (drone #05/#12):
+        # Prominent weeping willow at NE corner facing Central Avenue + dense west track screen + mixed grove
+        (-19.0, 196.5, "willow"), (-20.5, 174.0, "camphor"), (-27.0, 169.5, "camphor"),
+        (-28.5, 198.0, "camphor"), (-33.0, 177.5, "cedar"), (-36.0, 168.5, "camphor"),
+        (-42.5, 196.0, "cedar"), (-44.0, 174.0, "camphor"), (-50.5, 194.5, "camphor"),
+        (-52.5, 170.5, "cedar"), (-55.0, 199.0, "blossom"), (-60.5, 175.5, "camphor"),
+        (-62.5, 195.0, "camphor"), (-69.5, 169.0, "camphor"), (-71.0, 178.5, "camphor"),
+        (-70.5, 191.5, "camphor"), (-70.0, 200.5, "camphor"), (-24.0, 182.0, "blossom"),
+        # Understory ornamental shrubs softening tree bases & grove edges
+        (-17.5, 189.0, "shrub_round"), (-23.0, 201.5, "shrub_round"), (-32.0, 202.0, "shrub_round"),
+        (-44.0, 202.0, "shrub_round"), (-53.0, 189.0, "shrub_round"), (-65.0, 201.5, "shrub_round"),
+        (-41.0, 182.0, "shrub_round"), (-18.0, 168.5, "shrub_round"),
     ]
-    # Dense wooded pocket grove behind Zhili (strictly south of Shop_History_Hall terrace Y=213!)
-    for gx in range(-71, -18, 9):
-        for gy in range(168, 200, 9):
-            jx = gx + rng.uniform(-1.6, 1.6)
-            jy = gy + rng.uniform(-1.6, 1.6)
-            kind = "cedar" if (gx + gy) % 5 == 0 else ("blossom" if (gx + gy) % 7 == 0 else "camphor")
-            tree_specs.append((jx, jy, kind))
 
     for tx, ty, kind in tree_specs:
         t_idx += 1
-        sc = rng.uniform(0.95, 1.28)
+        sc = rng.uniform(0.92, 1.24) if kind != "shrub_round" else rng.uniform(0.85, 1.25)
         ac.place_instance(trees[kind], f"Tree_Z2_{kind}_{t_idx:02d}", (float(tx), float(ty), z_l), col, scale=(sc, sc, sc), rot_z=rng.uniform(0, 6.28))
 
     return col

@@ -511,15 +511,41 @@ def create_material_library() -> dict[str, bpy.types.Material]:
         "Mat_Bulletin_Red", (0.45, 0.03, 0.025, 1.0), roughness=0.38, metallic=0.25
     )
 
-    # 7. Vegetation & Soil/Lawn (deep natural forest/olive greens)
-    mats["Mat_Lawn_Grass"] = _add_noise_pbr(
-        "Mat_Lawn_Grass",
-        base_col=(0.052, 0.145, 0.034, 1.0),
-        alt_col=(0.078, 0.188, 0.044, 1.0),
-        roughness=0.90,
-        noise_scale=8.0,
-        bump_strength=0.14,
-    )
+    # 7. Vegetation & Soil/Lawn (two-scale organic lawn turf + sunlit natural foliage)
+    lawn_mat, nt, bsdf, _ = _new_mat("Mat_Lawn_Grass")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    n_macro = nt.nodes.new("ShaderNodeTexNoise")
+    n_macro.inputs["Scale"].default_value = 0.14
+    n_macro.inputs["Detail"].default_value = 4.0
+    n_macro.inputs["Roughness"].default_value = 0.58
+    n_micro = nt.nodes.new("ShaderNodeTexNoise")
+    n_micro.inputs["Scale"].default_value = 14.0
+    n_micro.inputs["Detail"].default_value = 8.0
+    n_micro.inputs["Roughness"].default_value = 0.70
+    mix_macro = nt.nodes.new("ShaderNodeMix")
+    mix_macro.data_type = "RGBA"
+    mix_macro.inputs["A"].default_value = (0.042, 0.128, 0.026, 1.0)
+    mix_macro.inputs["B"].default_value = (0.095, 0.215, 0.048, 1.0)
+    mix_micro = nt.nodes.new("ShaderNodeMix")
+    mix_micro.data_type = "RGBA"
+    mix_micro.inputs["B"].default_value = (0.032, 0.095, 0.020, 1.0)
+    map_micro = nt.nodes.new("ShaderNodeMapRange")
+    map_micro.inputs["To Min"].default_value = 0.0
+    map_micro.inputs["To Max"].default_value = 0.35
+    bump_l = nt.nodes.new("ShaderNodeBump")
+    bump_l.inputs["Strength"].default_value = 0.22
+    bump_l.inputs["Distance"].default_value = 0.03
+    nt.links.new(tc.outputs["Object"], n_macro.inputs["Vector"])
+    nt.links.new(tc.outputs["Object"], n_micro.inputs["Vector"])
+    nt.links.new(n_macro.outputs["Fac"], mix_macro.inputs["Factor"])
+    nt.links.new(n_micro.outputs["Fac"], map_micro.inputs["Value"])
+    nt.links.new(map_micro.outputs["Result"], mix_micro.inputs["Factor"])
+    nt.links.new(mix_macro.outputs["Result"], mix_micro.inputs["A"])
+    nt.links.new(mix_micro.outputs["Result"], bsdf.inputs["Base Color"])
+    nt.links.new(n_micro.outputs["Fac"], bump_l.inputs["Height"])
+    nt.links.new(bump_l.outputs["Normal"], bsdf.inputs["Normal"])
+    bsdf.inputs["Roughness"].default_value = 0.92
+    mats["Mat_Lawn_Grass"] = lawn_mat
     mats["Mat_Foliage_Cedar"] = _add_noise_pbr(
         "Mat_Foliage_Cedar",
         base_col=(0.018, 0.072, 0.028, 1.0),
