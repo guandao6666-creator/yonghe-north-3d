@@ -1,0 +1,715 @@
+"""Reusable bmesh architectural builders, 3D Chinese signage, and instanced
+tree/prop prototypes for North Yonghe High School (Blender 5.3.1)."""
+import math
+import random
+import bpy
+import bmesh
+from mathutils import Matrix, Vector
+import config
+
+
+def get_or_create_collection(
+    name: str, parent: bpy.types.Collection | None = None
+) -> bpy.types.Collection:
+    if name in bpy.data.collections:
+        return bpy.data.collections[name]
+    col = bpy.data.collections.new(name)
+    target = parent if parent is not None else bpy.context.scene.collection
+    target.children.link(col)
+    return col
+
+
+def _add_bm_box(
+    bm: bmesh.types.BMesh,
+    center: tuple[float, float, float],
+    size: tuple[float, float, float],
+    mat_idx: int = 0,
+    rot_euler: tuple[float, float, float] | None = None,
+) -> None:
+    sx, sy, sz = size
+    if sx <= 1e-5 or sy <= 1e-5 or sz <= 1e-5:
+        return
+    m = Matrix.Translation(center)
+    if rot_euler is not None:
+        m = m @ Matrix.Rotation(rot_euler[2], 4, "Z") @ Matrix.Rotation(rot_euler[1], 4, "Y") @ Matrix.Rotation(rot_euler[0], 4, "X")
+    m = m @ Matrix.Diagonal((sx, sy, sz, 1.0))
+    ret = bmesh.ops.create_cube(bm, size=1.0, matrix=m)
+    verts = ret["verts"]
+    vset = set(verts)
+    for f in bm.faces:
+        if all(v in vset for v in f.verts):
+            f.material_index = mat_idx
+
+
+def _add_bm_cyl(
+    bm: bmesh.types.BMesh,
+    center: tuple[float, float, float],
+    r1: float,
+    r2: float,
+    height: float,
+    segments: int = 12,
+    mat_idx: int = 0,
+    rot_euler: tuple[float, float, float] | None = None,
+) -> None:
+    m = Matrix.Translation(center)
+    if rot_euler is not None:
+        m = m @ Matrix.Rotation(rot_euler[2], 4, "Z") @ Matrix.Rotation(rot_euler[1], 4, "Y") @ Matrix.Rotation(rot_euler[0], 4, "X")
+    ret = bmesh.ops.create_cone(
+        bm,
+        cap_ends=True,
+        cap_tris=False,
+        segments=segments,
+        radius1=r1,
+        radius2=r2,
+        depth=height,
+        matrix=m,
+    )
+    vset = set(ret["verts"])
+    for f in bm.faces:
+        if all(v in vset for v in f.verts):
+            f.material_index = mat_idx
+
+
+def _add_bm_ico(
+    bm: bmesh.types.BMesh,
+    center: tuple[float, float, float],
+    radius: float | tuple[float, float, float],
+    subdivisions: int = 2,
+    mat_idx: int = 0,
+    jitter: float = 0.0,
+    rng: random.Random | None = None,
+) -> None:
+    if isinstance(radius, (int, float)):
+        rx = ry = rz = float(radius)
+    else:
+        rx, ry, rz = radius
+    m = Matrix.Translation(center) @ Matrix.Diagonal((rx, ry, rz, 1.0))
+    ret = bmesh.ops.create_icosphere(bm, subdivisions=subdivisions, radius=1.0, matrix=m)
+    verts = ret["verts"]
+    if jitter > 0.0 and rng is not None:
+        cx, cy, cz = center
+        for v in verts:
+            d = Vector((v.co.x - cx, v.co.y - cy, v.co.z - cz))
+            scale = 1.0 + rng.uniform(-jitter, jitter)
+            v.co = Vector((cx, cy, cz)) + d * scale
+    vset = set(verts)
+    for f in bm.faces:
+        if all(v in vset for v in f.verts):
+            f.material_index = mat_idx
+
+
+def finalize_bmesh(
+    name: str,
+    bm: bmesh.types.BMesh,
+    mat_list: list[bpy.types.Material],
+    col: bpy.types.Collection,
+    smooth: bool = False,
+) -> bpy.types.Object:
+    mesh = bpy.data.meshes.new(name)
+    bm.normal_update()
+    bm.to_mesh(mesh)
+    bm.free()
+    for m in mat_list:
+        mesh.materials.append(m)
+    if smooth:
+        mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
+    obj = bpy.data.objects.new(name, mesh)
+    col.objects.link(obj)
+    return obj
+
+
+def create_box(
+    name: str,
+    center: tuple[float, float, float],
+    size: tuple[float, float, float],
+    mat: bpy.types.Material,
+    col: bpy.types.Collection,
+    bevel: float = 0.0,
+) -> bpy.types.Object:
+    bm = bmesh.new()
+    _add_bm_box(bm, (0.0, 0.0, 0.0), size, mat_idx=0)
+    if bevel > 0.0:
+        bmesh.ops.bevel(
+            bm,
+            geom=list(bm.edges),
+            offset=bevel,
+            segments=2,
+            affect="EDGES",
+            clamp_overlap=True,
+        )
+    obj = finalize_bmesh(name, bm, [mat], col)
+    obj.location = center
+    return obj
+
+
+def create_cylinder(
+    name: str,
+    center: tuple[float, float, float],
+    radius: float,
+    height: float,
+    segments: int,
+    mat: bpy.types.Material,
+    col: bpy.types.Collection,
+) -> bpy.types.Object:
+    bm = bmesh.new()
+    _add_bm_cyl(bm, (0.0, 0.0, 0.0), radius, radius, height, segments=segments, mat_idx=0)
+    obj = finalize_bmesh(name, bm, [mat], col, smooth=True)
+    obj.location = center
+    return obj
+
+
+_FONT_CACHE: dict[str, bpy.types.VectorFont] = {}
+
+
+def _load_font(font_key: str) -> bpy.types.VectorFont:
+    path = config.FONTS[font_key]
+    if path not in _FONT_CACHE or _FONT_CACHE[path].name not in bpy.data.fonts:
+        _FONT_CACHE[path] = bpy.data.fonts.load(path, check_existing=True)
+    return _FONT_CACHE[path]
+
+
+def create_3d_text(
+    name: str,
+    text: str,
+    font_key: str,
+    size: float,
+    extrude: float,
+    location: tuple[float, float, float],
+    rotation_deg: tuple[float, float, float],
+    mat: bpy.types.Material,
+    col: bpy.types.Collection,
+    vertical: bool = False,
+    spacing: float = 1.05,
+    align_x: str = "CENTER",
+) -> bpy.types.Object:
+    """Create a real 3D extruded Chinese text mesh from Windows TTF/TTC fonts."""
+    curve = bpy.data.curves.new(name=f"{name}_curve", type="FONT")
+    curve.font = _load_font(font_key)
+    curve.body = "\n".join(list(text)) if vertical else text
+    curve.size = size
+    curve.extrude = extrude * 0.5
+    curve.bevel_depth = min(extrude * 0.14, 0.012)
+    curve.bevel_resolution = 2
+    curve.align_x = align_x
+    curve.align_y = "CENTER"
+    curve.space_character = spacing
+    curve.space_line = 1.08
+
+    tmp_obj = bpy.data.objects.new(f"{name}_tmp", curve)
+    col.objects.link(tmp_obj)
+    bpy.context.view_layer.update()
+
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    eval_obj = tmp_obj.evaluated_get(depsgraph)
+    mesh = bpy.data.meshes.new_from_object(eval_obj)
+    mesh.name = name
+    mesh.materials.append(mat)
+
+    col.objects.unlink(tmp_obj)
+    bpy.data.objects.remove(tmp_obj)
+    bpy.data.curves.remove(curve)
+
+    obj = bpy.data.objects.new(name, mesh)
+    obj.location = location
+    obj.rotation_euler = tuple(math.radians(a) for a in rotation_deg)
+    col.objects.link(obj)
+    bpy.context.view_layer.update()
+    return obj
+
+
+def _add_framed_window(
+    bm: bmesh.types.BMesh,
+    center: tuple[float, float, float],
+    width: float,
+    height: float,
+    facing: str,
+    frame_idx: int,
+    glass_idx: int,
+    back_idx: int,
+    cols: int = 2,
+    rows: int = 2,
+    depth: float = 0.22,
+) -> None:
+    """Add a recessed architectural window unit with frame, mullions, glass, and dark backing."""
+    cx, cy, cz = center
+    fw = 0.065
+    if facing in ("SOUTH", "NORTH"):
+        sign = -1.0 if facing == "SOUTH" else 1.0
+        # Dark interior backing slightly behind glass
+        _add_bm_box(bm, (cx, cy - sign * depth * 0.85, cz), (width - 0.04, 0.06, height - 0.04), back_idx)
+        # Glass pane
+        _add_bm_box(bm, (cx, cy - sign * depth * 0.45, cz), (width - fw, 0.03, height - fw), glass_idx)
+        # Outer frame
+        _add_bm_box(bm, (cx, cy - sign * depth * 0.25, cz + height * 0.5 - fw * 0.5), (width, depth * 0.6, fw), frame_idx)
+        _add_bm_box(bm, (cx, cy - sign * depth * 0.25, cz - height * 0.5 + fw * 0.5), (width, depth * 0.6, fw), frame_idx)
+        _add_bm_box(bm, (cx - width * 0.5 + fw * 0.5, cy - sign * depth * 0.25, cz), (fw, depth * 0.6, height), frame_idx)
+        _add_bm_box(bm, (cx + width * 0.5 - fw * 0.5, cy - sign * depth * 0.25, cz), (fw, depth * 0.6, height), frame_idx)
+        # Mullions
+        for i in range(1, cols):
+            mx = cx - width * 0.5 + width * (i / cols)
+            _add_bm_box(bm, (mx, cy - sign * depth * 0.35, cz), (fw * 0.65, depth * 0.4, height - fw), frame_idx)
+        for j in range(1, rows):
+            mz = cz - height * 0.5 + height * (j / rows)
+            _add_bm_box(bm, (cx, cy - sign * depth * 0.35, mz), (width - fw, depth * 0.4, fw * 0.65), frame_idx)
+    else:
+        sign = 1.0 if facing == "EAST" else -1.0
+        _add_bm_box(bm, (cx - sign * depth * 0.85, cy, cz), (0.06, width - 0.04, height - 0.04), back_idx)
+        _add_bm_box(bm, (cx - sign * depth * 0.45, cy, cz), (0.03, width - fw, height - fw), glass_idx)
+        _add_bm_box(bm, (cx - sign * depth * 0.25, cy, cz + height * 0.5 - fw * 0.5), (depth * 0.6, width, fw), frame_idx)
+        _add_bm_box(bm, (cx - sign * depth * 0.25, cy, cz - height * 0.5 + fw * 0.5), (depth * 0.6, width, fw), frame_idx)
+        _add_bm_box(bm, (cx - sign * depth * 0.25, cy - width * 0.5 + fw * 0.5, cz), (depth * 0.6, fw, height), frame_idx)
+        _add_bm_box(bm, (cx - sign * depth * 0.25, cy + width * 0.5 - fw * 0.5, cz), (depth * 0.6, fw, height), frame_idx)
+        for i in range(1, cols):
+            my = cy - width * 0.5 + width * (i / cols)
+            _add_bm_box(bm, (cx - sign * depth * 0.35, my, cz), (depth * 0.4, fw * 0.65, height - fw), frame_idx)
+        for j in range(1, rows):
+            mz = cz - height * 0.5 + height * (j / rows)
+            _add_bm_box(bm, (cx - sign * depth * 0.35, cy, mz), (depth * 0.4, width - fw, fw * 0.65), frame_idx)
+
+
+def build_stair_tower(
+    name: str,
+    center_x: float,
+    center_y: float,
+    width: float,
+    depth: float,
+    floors: int,
+    floor_h: float,
+    mats: dict,
+    col: bpy.types.Collection,
+    front_facing: str = "SOUTH",
+    plaque_text: str = "",
+    plaque_side: str = "RIGHT",
+) -> list[bpy.types.Object]:
+    """Build Yonghe High School's signature 6F projecting red-brick stair tower
+    with cantilevered flat roof cap (挑檐帽), recessed shadow neck, paired slit windows,
+    and optional vertical metallic gold building name plaque."""
+    mat_list = [
+        mats["Mat_RedBrick_Tile"],      # 0
+        mats["Mat_Granite_Dark"],       # 1
+        mats["Mat_Window_Frame_Dark"],  # 2
+        mats["Mat_Glass_Teal"],         # 3
+        mats["Mat_Interior_Dark"],      # 4
+        mats["Mat_Concrete_Light"],     # 5
+        mats["Mat_Roof_Grey"],          # 6
+    ]
+    bm = bmesh.new()
+    total_h = floors * floor_h
+    plinth_h = 0.65
+    neck_h = 0.45
+    cap_h = 0.50
+    overhang = 0.95
+
+    # Granite base plinth
+    _add_bm_box(bm, (center_x, center_y, plinth_h * 0.5), (width + 0.16, depth + 0.16, plinth_h), 1)
+    # Main red-brick shaft up to recessed shadow neck
+    shaft_h = total_h - plinth_h - neck_h
+    _add_bm_box(bm, (center_x, center_y, plinth_h + shaft_h * 0.5), (width, depth, shaft_h), 0)
+    # Recessed dark shadow neck directly beneath cantilevered cap
+    _add_bm_box(
+        bm,
+        (center_x, center_y, total_h - neck_h * 0.5),
+        (width - 0.55, depth - 0.55, neck_h),
+        4,
+    )
+    # Signature cantilevered flat roof cap (挑檐帽)
+    cap_w = width + 2.0 * overhang
+    cap_d = depth + 2.0 * overhang
+    cap_z = total_h + cap_h * 0.5
+    _add_bm_box(bm, (center_x, center_y, cap_z - 0.14), (cap_w, cap_d, 0.22), 5)
+    _add_bm_box(bm, (center_x, center_y, cap_z + 0.10), (cap_w + 0.06, cap_d + 0.06, 0.28), 0)
+    _add_bm_box(bm, (center_x, center_y, total_h + cap_h + 0.05), (cap_w - 0.3, cap_d - 0.3, 0.10), 6)
+
+    # Paired narrow horizontal slit windows on south (front) face (matching zhixing.jpg)
+    south_y = center_y - depth * 0.5
+    slit_x_center = center_x - width * 0.22 if plaque_side == "RIGHT" else center_x + width * 0.22
+    if not plaque_text:
+        slit_x_center = center_x
+    for fl in range(floors - 1):
+        z_mid = (fl + 0.58) * floor_h
+        for dz in (-0.42, 0.42):
+            _add_framed_window(
+                bm,
+                (slit_x_center, south_y - 0.02, z_mid + dz),
+                width=min(width * 0.32, 2.2),
+                height=0.52,
+                facing="SOUTH",
+                frame_idx=2,
+                glass_idx=3,
+                back_idx=4,
+                cols=2,
+                rows=1,
+            )
+
+    # Side 2x2 windows on both E and W faces
+    for side_x, side_dir in ((center_x - width * 0.5 - 0.02, "WEST"), (center_x + width * 0.5 + 0.02, "EAST")):
+        for fl in range(floors - 1):
+            z_mid = (fl + 0.55) * floor_h
+            for dy in (-depth * 0.22, depth * 0.22):
+                _add_framed_window(
+                    bm,
+                    (side_x, center_y + dy, z_mid),
+                    width=2.1,
+                    height=1.9,
+                    facing=side_dir,
+                    frame_idx=2,
+                    glass_idx=3,
+                    back_idx=4,
+                    cols=2,
+                    rows=2,
+                )
+
+    tower_obj = finalize_bmesh(name, bm, mat_list, col)
+    objs = [tower_obj]
+
+    if plaque_text:
+        px = center_x + width * 0.22 if plaque_side == "RIGHT" else center_x - width * 0.22
+        if front_facing == "SOUTH":
+            loc = (px, south_y - 0.12, total_h * 0.58)
+            rot = (90.0, 0.0, 0.0)
+        elif front_facing == "WEST":
+            loc = (center_x - width * 0.5 - 0.12, center_y, total_h * 0.58)
+            rot = (90.0, 0.0, -90.0)
+        else:
+            loc = (center_x + width * 0.5 + 0.12, center_y, total_h * 0.58)
+            rot = (90.0, 0.0, 90.0)
+        plaque_obj = create_3d_text(
+            f"{name}_Plaque_{plaque_text}",
+            plaque_text,
+            "plaque",
+            size=1.85,
+            extrude=0.09,
+            location=loc,
+            rotation_deg=rot,
+            mat=mats["Mat_Gold_Sign"],
+            col=col,
+            vertical=True,
+        )
+        objs.append(plaque_obj)
+    return objs
+
+
+def build_open_corridor_wing(
+    name: str,
+    x_min: float,
+    y_min: float,
+    x_max: float,
+    y_max: float,
+    floors: int,
+    floor_h: float,
+    mats: dict,
+    col: bpy.types.Collection,
+    corridor_side: str = "SOUTH",
+    num_bays: int = 8,
+) -> list[bpy.types.Object]:
+    """Build a 5F Yonghe open-corridor red-brick teaching wing with granite plinth,
+    structural brick piers, 0.7 m spandrel beams, 4-bar stainless guardrails,
+    recessed white inner wall with framed classroom windows, dark interior floor slabs,
+    and roof parapet."""
+    mat_list = [
+        mats["Mat_RedBrick_Tile"],      # 0
+        mats["Mat_Granite_Dark"],       # 1
+        mats["Mat_Plaster_White"],      # 2
+        mats["Mat_Stainless_Steel"],    # 3
+        mats["Mat_Window_Frame"],       # 4
+        mats["Mat_Glass_Teal"],         # 5
+        mats["Mat_Interior_Dark"],      # 6
+        mats["Mat_Roof_Grey"],          # 7
+        mats["Mat_Concrete_Light"],     # 8
+    ]
+    bm = bmesh.new()
+    w = x_max - x_min
+    d = y_max - y_min
+    cx = 0.5 * (x_min + x_max)
+    cy = 0.5 * (y_min + y_max)
+    total_h = floors * floor_h
+    corr_depth = 2.15
+    plinth_h = 0.60
+
+    # Ground granite plinth
+    _add_bm_box(bm, (cx, cy, plinth_h * 0.5), (w + 0.14, d + 0.14, plinth_h), 1)
+
+    # Inner classroom core block (recessed from south open corridor)
+    if corridor_side == "SOUTH":
+        core_ymin = y_min + corr_depth
+        core_ymax = y_max
+        corr_y = y_min + 0.25
+        inner_wall_y = core_ymin - 0.04
+        back_wall_y = y_max + 0.02
+    else:
+        core_ymin = y_min
+        core_ymax = y_max - corr_depth
+        corr_y = y_max - 0.25
+        inner_wall_y = core_ymax + 0.04
+        back_wall_y = y_min - 0.02
+
+    core_cy = 0.5 * (core_ymin + core_ymax)
+    core_d = core_ymax - core_ymin
+
+    # Main solid red-brick core (with north facade brick + white south corridor liner)
+    _add_bm_box(bm, (cx, core_cy, plinth_h + (total_h - plinth_h) * 0.5), (w, core_d, total_h - plinth_h), 0)
+    # Smooth off-white inner corridor wall face
+    _add_bm_box(
+        bm,
+        (cx, inner_wall_y, plinth_h + (total_h - plinth_h) * 0.5),
+        (w - 0.6, 0.08, total_h - plinth_h - 0.1),
+        2,
+    )
+
+    # End gable walls (solid red brick wrapping full depth)
+    for ex in (x_min + 0.30, x_max - 0.30):
+        _add_bm_box(bm, (ex, cy, plinth_h + (total_h - plinth_h) * 0.5), (0.60, d, total_h - plinth_h), 0)
+
+    # Open corridor structural grid (piers + spandrel beams + floor slabs + 4-bar stainless railings)
+    bay_w = (w - 0.60) / num_bays
+    pier_w = 0.62
+    for fl in range(floors):
+        z_floor = fl * floor_h
+        # Corridor floor slab (white underside)
+        _add_bm_box(
+            bm,
+            (cx, y_min + corr_depth * 0.5 if corridor_side == "SOUTH" else y_max - corr_depth * 0.5, z_floor + 0.12),
+            (w - 0.4, corr_depth, 0.24),
+            2,
+        )
+        # Horizontal red-brick spandrel beam at top of each floor (0.72 m tall)
+        _add_bm_box(
+            bm,
+            (cx, corr_y, z_floor + floor_h - 0.36),
+            (w, 0.52, 0.72),
+            0,
+        )
+        # Low red-brick toe curb along corridor edge
+        if fl > 0:
+            _add_bm_box(bm, (cx, corr_y, z_floor + 0.30), (w - 0.4, 0.30, 0.34), 0)
+
+        for b in range(num_bays):
+            bx0 = x_min + 0.30 + b * bay_w
+            bx1 = bx0 + bay_w
+            bm_x = 0.5 * (bx0 + bx1)
+            # Main pier at bay boundary
+            if b > 0:
+                _add_bm_box(bm, (bx0, corr_y, z_floor + floor_h * 0.5), (pier_w, 0.56, floor_h), 0)
+            # Slim intermediate sub-pier (matching aerial-gate.jpg / zhili.jpg rhythm)
+            _add_bm_box(bm, (bm_x, corr_y, z_floor + floor_h * 0.5), (0.30, 0.44, floor_h), 0)
+
+            # 4-bar horizontal stainless-steel pipe guardrails (floors >= 1)
+            if fl >= 1:
+                for sub_x0, sub_x1 in ((bx0 + pier_w * 0.5, bm_x - 0.15), (bm_x + 0.15, bx1 - pier_w * 0.5)):
+                    rail_len = sub_x1 - sub_x0
+                    rail_cx = 0.5 * (sub_x0 + sub_x1)
+                    if rail_len > 0.3:
+                        for rz in (0.58, 0.76, 0.94, 1.12):
+                            _add_bm_box(bm, (rail_cx, corr_y, z_floor + rz), (rail_len, 0.055, 0.055), 3)
+                        # Center vertical stanchion
+                        _add_bm_box(bm, (rail_cx, corr_y, z_floor + 0.78), (0.05, 0.05, 0.72), 3)
+
+            # Inner corridor classroom windows & doors
+            win_z = z_floor + 1.85
+            _add_framed_window(
+                bm,
+                (bm_x - bay_w * 0.22, inner_wall_y - (0.04 if corridor_side == "SOUTH" else -0.04), win_z),
+                width=min(bay_w * 0.38, 2.5),
+                height=1.75,
+                facing=corridor_side,
+                frame_idx=4,
+                glass_idx=5,
+                back_idx=6,
+                cols=3,
+                rows=2,
+            )
+            _add_framed_window(
+                bm,
+                (bm_x + bay_w * 0.22, inner_wall_y - (0.04 if corridor_side == "SOUTH" else -0.04), win_z),
+                width=min(bay_w * 0.34, 2.2),
+                height=1.75,
+                facing=corridor_side,
+                frame_idx=4,
+                glass_idx=5,
+                back_idx=6,
+                cols=2,
+                rows=2,
+            )
+
+            # Back (north) facade recessed classroom windows
+            back_facing = "NORTH" if corridor_side == "SOUTH" else "SOUTH"
+            for dx_off in (-bay_w * 0.24, bay_w * 0.24):
+                _add_framed_window(
+                    bm,
+                    (bm_x + dx_off, back_wall_y, win_z),
+                    width=min(bay_w * 0.40, 2.7),
+                    height=1.95,
+                    facing=back_facing,
+                    frame_idx=4,
+                    glass_idx=5,
+                    back_idx=6,
+                    cols=3,
+                    rows=2,
+                )
+
+    # Roof deck & 1.15 m red-brick parapet with stone coping
+    parapet_h = 1.15
+    _add_bm_box(bm, (cx, cy, total_h + 0.10), (w - 0.5, d - 0.5, 0.20), 7)
+    _add_bm_box(bm, (cx, y_min + 0.20, total_h + parapet_h * 0.5), (w, 0.40, parapet_h), 0)
+    _add_bm_box(bm, (cx, y_max - 0.20, total_h + parapet_h * 0.5), (w, 0.40, parapet_h), 0)
+    _add_bm_box(bm, (x_min + 0.20, cy, total_h + parapet_h * 0.5), (0.40, d, parapet_h), 0)
+    _add_bm_box(bm, (x_max - 0.20, cy, total_h + parapet_h * 0.5), (0.40, d, parapet_h), 0)
+    # Stone coping cap
+    _add_bm_box(bm, (cx, y_min + 0.20, total_h + parapet_h + 0.06), (w + 0.12, 0.50, 0.12), 8)
+    _add_bm_box(bm, (cx, y_max - 0.20, total_h + parapet_h + 0.06), (w + 0.12, 0.50, 0.12), 8)
+    _add_bm_box(bm, (x_min + 0.20, cy, total_h + parapet_h + 0.06), (0.50, d + 0.12, 0.12), 8)
+    _add_bm_box(bm, (x_max - 0.20, cy, total_h + parapet_h + 0.06), (0.50, d + 0.12, 0.12), 8)
+
+    wing_obj = finalize_bmesh(name, bm, mat_list, col)
+    return [wing_obj]
+
+
+def _make_prototype_collection() -> bpy.types.Collection:
+    name = "_Prototypes"
+    if name in bpy.data.collections:
+        return bpy.data.collections[name]
+    # Keep unlinked from scene so prototypes never render at origin
+    return bpy.data.collections.new(name)
+
+
+def create_tree_prototypes(mats: dict) -> dict[str, bpy.types.Object]:
+    """Create 6 reusable low/mid-poly instanced vegetation prototypes."""
+    pcol = _make_prototype_collection()
+    rng = random.Random(42)
+    trees: dict[str, bpy.types.Object] = {}
+
+    # 1. Deodar Cedar (雪松) - tall conical layered evergreen
+    bm = bmesh.new()
+    _add_bm_cyl(bm, (0, 0, 4.5), 0.32, 0.06, 9.0, segments=8, mat_idx=0)
+    tiers = [(2.6, 2.7, 2.2), (4.2, 2.35, 2.1), (5.8, 1.95, 2.0), (7.3, 1.50, 1.9), (8.7, 1.05, 1.7), (9.9, 0.55, 1.5)]
+    for zc, rad, h in tiers:
+        _add_bm_cyl(bm, (0, 0, zc), rad, rad * 0.12, h, segments=10, mat_idx=1)
+    trees["cedar"] = finalize_bmesh("Proto_Tree_Cedar", bm, [mats["Mat_Bark"], mats["Mat_Foliage_Cedar"]], pcol, smooth=True)
+
+    # 2. Camphor Tree (香樟) - lush broad multi-cluster shade tree
+    bm = bmesh.new()
+    _add_bm_cyl(bm, (0, 0, 1.8), 0.34, 0.22, 3.6, segments=8, mat_idx=0)
+    # 3 primary limbs
+    for ang in (0.3, 2.4, 4.5):
+        lx, ly = math.cos(ang) * 0.85, math.sin(ang) * 0.85
+        _add_bm_cyl(bm, (lx * 0.5, ly * 0.5, 3.8), 0.16, 0.09, 2.2, segments=6, mat_idx=0, rot_euler=(ly * 0.5, -lx * 0.5, 0))
+    clusters = [
+        (0.0, 0.0, 6.2, (2.7, 2.6, 2.1)),
+        (1.6, 0.8, 5.2, (2.1, 1.9, 1.6)),
+        (-1.5, 0.9, 5.4, (2.0, 2.1, 1.6)),
+        (0.2, -1.7, 5.1, (2.2, 1.9, 1.5)),
+        (-1.2, -1.3, 5.8, (1.8, 1.8, 1.5)),
+        (1.3, -1.0, 6.0, (1.7, 1.8, 1.5)),
+        (0.0, 1.5, 5.9, (1.9, 1.8, 1.6)),
+    ]
+    for cx, cy, cz, rad in clusters:
+        _add_bm_ico(bm, (cx, cy, cz), rad, subdivisions=2, mat_idx=1, jitter=0.14, rng=rng)
+    trees["camphor"] = finalize_bmesh("Proto_Tree_Camphor", bm, [mats["Mat_Bark"], mats["Mat_Foliage_Camphor"]], pcol, smooth=True)
+
+    # 3. Weeping Willow (垂柳) - graceful draping canopy for heart ponds
+    bm = bmesh.new()
+    _add_bm_cyl(bm, (0.15, 0.0, 2.1), 0.30, 0.18, 4.2, segments=8, mat_idx=0, rot_euler=(0.0, 0.10, 0.0))
+    _add_bm_ico(bm, (0.3, 0.0, 5.4), (2.8, 2.8, 1.7), subdivisions=2, mat_idx=1, jitter=0.12, rng=rng)
+    for i in range(14):
+        ang = 2.0 * math.pi * i / 14.0
+        r = 2.2 + (i % 2) * 0.55
+        dx, dy = 0.3 + math.cos(ang) * r, math.sin(ang) * r
+        drape_h = 3.2 + (i % 3) * 0.45
+        _add_bm_cyl(bm, (dx, dy, 4.9 - drape_h * 0.5), 0.18, 0.42, drape_h, segments=6, mat_idx=1)
+    trees["willow"] = finalize_bmesh("Proto_Tree_Willow", bm, [mats["Mat_Bark"], mats["Mat_Foliage_Willow"]], pcol, smooth=True)
+
+    # 4. Flowering Magnolia / Cherry (玉兰/樱花) - pink-white spring canopy
+    bm = bmesh.new()
+    _add_bm_cyl(bm, (0, 0, 1.5), 0.20, 0.11, 3.0, segments=7, mat_idx=0)
+    for cx, cy, cz, rad in [
+        (0.0, 0.0, 4.3, (1.9, 1.9, 1.4)),
+        (1.2, 0.6, 3.8, (1.4, 1.3, 1.1)),
+        (-1.1, 0.7, 3.9, (1.4, 1.4, 1.1)),
+        (0.1, -1.2, 3.7, (1.5, 1.3, 1.0)),
+    ]:
+        _add_bm_ico(bm, (cx, cy, cz), rad, subdivisions=2, mat_idx=1, jitter=0.16, rng=rng)
+    trees["blossom"] = finalize_bmesh("Proto_Tree_Blossom", bm, [mats["Mat_Bark"], mats["Mat_Foliage_Blossom"]], pcol, smooth=True)
+
+    # 5. Windmill Palm (棕榈) - seen near Zhili Building (zhili.jpg)
+    bm = bmesh.new()
+    _add_bm_cyl(bm, (0, 0, 2.2), 0.22, 0.15, 4.4, segments=8, mat_idx=0)
+    for i in range(9):
+        ang = 2.0 * math.pi * i / 9.0
+        pitch = 0.55 if i % 2 == 0 else 0.95
+        fx, fy = math.cos(ang) * 0.95, math.sin(ang) * 0.95
+        _add_bm_box(bm, (fx, fy, 4.5 + (0.35 if i % 2 == 0 else 0.0)), (1.9, 0.48, 0.06), 1, rot_euler=(0.0, pitch - 0.65, ang))
+    trees["palm"] = finalize_bmesh("Proto_Tree_Palm", bm, [mats["Mat_Bark"], mats["Mat_Foliage_Cedar"]], pcol, smooth=True)
+
+    # 6. Clipped Round Shrub (红叶石楠/黄杨球)
+    bm = bmesh.new()
+    _add_bm_ico(bm, (0, 0, 0.55), (0.85, 0.85, 0.65), subdivisions=2, mat_idx=0, jitter=0.08, rng=rng)
+    trees["shrub_round"] = finalize_bmesh("Proto_Shrub_Round", bm, [mats["Mat_Foliage_Camphor"]], pcol, smooth=True)
+
+    return trees
+
+
+def create_prop_prototypes(mats: dict) -> dict[str, bpy.types.Object]:
+    """Create reusable campus site-furniture and rooftop prototypes."""
+    pcol = _make_prototype_collection()
+    props: dict[str, bpy.types.Object] = {}
+
+    # 1. Antique Bronze Multi-Globe Ceremonial Lamppost (gate.jpg / hero-gate.jpg)
+    bm = bmesh.new()
+    _add_bm_cyl(bm, (0, 0, 0.40), 0.24, 0.16, 0.80, segments=10, mat_idx=0)
+    _add_bm_cyl(bm, (0, 0, 2.65), 0.11, 0.075, 3.90, segments=10, mat_idx=0)
+    # Center top globe
+    _add_bm_ico(bm, (0, 0, 4.82), 0.24, subdivisions=2, mat_idx=1)
+    # 6 curved arms with globes
+    for i in range(6):
+        ang = 2.0 * math.pi * i / 6.0
+        ax, ay = math.cos(ang) * 0.58, math.sin(ang) * 0.58
+        _add_bm_box(bm, (ax * 0.5, ay * 0.5, 4.25), (0.62, 0.045, 0.055), 0, rot_euler=(0.0, -0.25, ang))
+        _add_bm_ico(bm, (ax, ay, 4.48), 0.19, subdivisions=2, mat_idx=1)
+    props["bronze_lamp"] = finalize_bmesh("Proto_Bronze_Lamp", bm, [mats["Mat_Bronze_Lamp"], mats["Mat_Lamp_Globe"]], pcol, smooth=True)
+
+    # 2. Rooftop Solar Water Heater Array (aerial-gate.jpg / dorm roofs)
+    bm = bmesh.new()
+    # Steel stand frame
+    _add_bm_box(bm, (-0.85, 0.0, 0.55), (0.06, 1.5, 1.1), 0)
+    _add_bm_box(bm, (0.85, 0.0, 0.55), (0.06, 1.5, 1.1), 0)
+    # Horizontal stainless water tank at top north edge
+    _add_bm_cyl(bm, (0.0, 0.55, 1.25), 0.22, 0.22, 1.95, segments=10, mat_idx=0, rot_euler=(0.0, math.pi * 0.5, 0.0))
+    # Tilted blue collector panel representing vacuum tubes
+    _add_bm_box(bm, (0.0, -0.05, 0.72), (1.82, 1.55, 0.07), 1, rot_euler=(math.radians(36.0), 0.0, 0.0))
+    props["solar_heater"] = finalize_bmesh("Proto_Solar_Heater", bm, [mats["Mat_Stainless_Steel"], mats["Mat_Solar_Blue"]], pcol, smooth=True)
+
+    # 3. Lotus Pad (for SW heart-shaped lotus pond)
+    bm = bmesh.new()
+    _add_bm_cyl(bm, (0, 0, 0.02), 0.42, 0.45, 0.04, segments=10, mat_idx=0)
+    props["lotus_pad"] = finalize_bmesh("Proto_Lotus_Pad", bm, [mats["Mat_Lotus_Leaf"]], pcol, smooth=True)
+
+    # 4. Security Bollard with yellow reflective band (hero-gate.jpg)
+    bm = bmesh.new()
+    _add_bm_cyl(bm, (0, 0, 0.42), 0.095, 0.095, 0.84, segments=12, mat_idx=0)
+    _add_bm_cyl(bm, (0, 0, 0.72), 0.098, 0.098, 0.14, segments=12, mat_idx=1)
+    props["bollard"] = finalize_bmesh("Proto_Bollard", bm, [mats["Mat_Stainless_Steel"], mats["Mat_Marking_Yellow"]], pcol, smooth=True)
+
+    # 5. Granite Stone Sphere (hero-gate.jpg)
+    bm = bmesh.new()
+    _add_bm_cyl(bm, (0, 0, 0.05), 0.20, 0.18, 0.10, segments=12, mat_idx=0)
+    _add_bm_ico(bm, (0, 0, 0.34), 0.28, subdivisions=2, mat_idx=0)
+    props["stone_sphere"] = finalize_bmesh("Proto_Stone_Sphere", bm, [mats["Mat_Granite_Beige"]], pcol, smooth=True)
+
+    return props
+
+
+def place_instance(
+    proto: bpy.types.Object,
+    name: str,
+    location: tuple[float, float, float],
+    col: bpy.types.Collection,
+    scale: tuple[float, float, float] = (1.0, 1.0, 1.0),
+    rot_z: float = 0.0,
+) -> bpy.types.Object:
+    """Create a zero-duplication linked instance sharing proto.data."""
+    obj = bpy.data.objects.new(name, proto.data)
+    obj.location = location
+    obj.scale = scale
+    obj.rotation_euler = (0.0, 0.0, rot_z)
+    col.objects.link(obj)
+    return obj
