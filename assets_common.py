@@ -255,43 +255,41 @@ def _add_framed_window(
     back_idx: int,
     cols: int = 2,
     rows: int = 2,
-    depth: float = 0.22,
+    depth: float = 0.16,
 ) -> None:
-    """Add a recessed architectural window unit with frame, mullions, glass, and dark backing."""
+    """Add a crisp architectural window unit proudly seated on the wall surface
+    (dark backing -> reflective glass -> proud perimeter frame & mullions) with zero wall clipping."""
     cx, cy, cz = center
-    fw = 0.065
+    fw = 0.07
     if facing in ("SOUTH", "NORTH"):
-        sign = -1.0 if facing == "SOUTH" else 1.0
-        # Dark interior backing slightly behind glass
-        _add_bm_box(bm, (cx, cy - sign * depth * 0.85, cz), (width - 0.04, 0.06, height - 0.04), back_idx)
-        # Glass pane
-        _add_bm_box(bm, (cx, cy - sign * depth * 0.45, cz), (width - fw, 0.03, height - fw), glass_idx)
-        # Outer frame
-        _add_bm_box(bm, (cx, cy - sign * depth * 0.25, cz + height * 0.5 - fw * 0.5), (width, depth * 0.6, fw), frame_idx)
-        _add_bm_box(bm, (cx, cy - sign * depth * 0.25, cz - height * 0.5 + fw * 0.5), (width, depth * 0.6, fw), frame_idx)
-        _add_bm_box(bm, (cx - width * 0.5 + fw * 0.5, cy - sign * depth * 0.25, cz), (fw, depth * 0.6, height), frame_idx)
-        _add_bm_box(bm, (cx + width * 0.5 - fw * 0.5, cy - sign * depth * 0.25, cz), (fw, depth * 0.6, height), frame_idx)
-        # Mullions
+        out = -1.0 if facing == "SOUTH" else 1.0
+        # Layer strictly outward along normal so solid wall behind never clips glass
+        _add_bm_box(bm, (cx, cy + out * 0.02, cz), (width - 0.04, 0.04, height - 0.04), back_idx)
+        _add_bm_box(bm, (cx, cy + out * 0.06, cz), (width - fw, 0.025, height - fw), glass_idx)
+        _add_bm_box(bm, (cx, cy + out * 0.09, cz + height * 0.5 - fw * 0.5), (width, depth, fw), frame_idx)
+        _add_bm_box(bm, (cx, cy + out * 0.09, cz - height * 0.5 + fw * 0.5), (width, depth, fw), frame_idx)
+        _add_bm_box(bm, (cx - width * 0.5 + fw * 0.5, cy + out * 0.09, cz), (fw, depth, height), frame_idx)
+        _add_bm_box(bm, (cx + width * 0.5 - fw * 0.5, cy + out * 0.09, cz), (fw, depth, height), frame_idx)
         for i in range(1, cols):
             mx = cx - width * 0.5 + width * (i / cols)
-            _add_bm_box(bm, (mx, cy - sign * depth * 0.35, cz), (fw * 0.65, depth * 0.4, height - fw), frame_idx)
+            _add_bm_box(bm, (mx, cy + out * 0.085, cz), (fw * 0.65, depth * 0.75, height - fw), frame_idx)
         for j in range(1, rows):
             mz = cz - height * 0.5 + height * (j / rows)
-            _add_bm_box(bm, (cx, cy - sign * depth * 0.35, mz), (width - fw, depth * 0.4, fw * 0.65), frame_idx)
+            _add_bm_box(bm, (cx, cy + out * 0.085, mz), (width - fw, depth * 0.75, fw * 0.65), frame_idx)
     else:
-        sign = 1.0 if facing == "EAST" else -1.0
-        _add_bm_box(bm, (cx - sign * depth * 0.85, cy, cz), (0.06, width - 0.04, height - 0.04), back_idx)
-        _add_bm_box(bm, (cx - sign * depth * 0.45, cy, cz), (0.03, width - fw, height - fw), glass_idx)
-        _add_bm_box(bm, (cx - sign * depth * 0.25, cy, cz + height * 0.5 - fw * 0.5), (depth * 0.6, width, fw), frame_idx)
-        _add_bm_box(bm, (cx - sign * depth * 0.25, cy, cz - height * 0.5 + fw * 0.5), (depth * 0.6, width, fw), frame_idx)
-        _add_bm_box(bm, (cx - sign * depth * 0.25, cy - width * 0.5 + fw * 0.5, cz), (depth * 0.6, fw, height), frame_idx)
-        _add_bm_box(bm, (cx - sign * depth * 0.25, cy + width * 0.5 - fw * 0.5, cz), (depth * 0.6, fw, height), frame_idx)
+        out = 1.0 if facing == "EAST" else -1.0
+        _add_bm_box(bm, (cx + out * 0.02, cy, cz), (0.04, width - 0.04, height - 0.04), back_idx)
+        _add_bm_box(bm, (cx + out * 0.06, cy, cz), (0.025, width - fw, height - fw), glass_idx)
+        _add_bm_box(bm, (cx + out * 0.09, cy, cz + height * 0.5 - fw * 0.5), (depth, width, fw), frame_idx)
+        _add_bm_box(bm, (cx + out * 0.09, cy, cz - height * 0.5 + fw * 0.5), (depth, width, fw), frame_idx)
+        _add_bm_box(bm, (cx + out * 0.09, cy - width * 0.5 + fw * 0.5, cz), (depth, fw, height), frame_idx)
+        _add_bm_box(bm, (cx + out * 0.09, cy + width * 0.5 - fw * 0.5, cz), (depth, fw, height), frame_idx)
         for i in range(1, cols):
             my = cy - width * 0.5 + width * (i / cols)
-            _add_bm_box(bm, (cx - sign * depth * 0.35, my, cz), (depth * 0.4, fw * 0.65, height - fw), frame_idx)
+            _add_bm_box(bm, (cx + out * 0.085, my, cz), (depth * 0.75, fw * 0.65, height - fw), frame_idx)
         for j in range(1, rows):
             mz = cz - height * 0.5 + height * (j / rows)
-            _add_bm_box(bm, (cx - sign * depth * 0.35, cy, mz), (depth * 0.4, width - fw, fw * 0.65), frame_idx)
+            _add_bm_box(bm, (cx + out * 0.085, cy, mz), (depth * 0.75, width - fw, fw * 0.65), frame_idx)
 
 
 def build_stair_tower(
@@ -339,15 +337,15 @@ def build_stair_tower(
         (width - 0.55, depth - 0.55, neck_h),
         4,
     )
-    # Signature cantilevered flat roof cap (挑檐帽)
+    # Signature cantilevered flat roof cap (挑檐帽) — matching burgundy red brick fascia
     cap_w = width + 2.0 * overhang
     cap_d = depth + 2.0 * overhang
     cap_z = total_h + cap_h * 0.5
-    _add_bm_box(bm, (center_x, center_y, cap_z - 0.14), (cap_w, cap_d, 0.22), 5)
-    _add_bm_box(bm, (center_x, center_y, cap_z + 0.10), (cap_w + 0.06, cap_d + 0.06, 0.28), 0)
-    _add_bm_box(bm, (center_x, center_y, total_h + cap_h + 0.05), (cap_w - 0.3, cap_d - 0.3, 0.10), 6)
+    _add_bm_box(bm, (center_x, center_y, cap_z - 0.14), (cap_w, cap_d, 0.20), 0)
+    _add_bm_box(bm, (center_x, center_y, cap_z + 0.10), (cap_w + 0.06, cap_d + 0.06, 0.30), 0)
+    _add_bm_box(bm, (center_x, center_y, total_h + cap_h + 0.05), (cap_w - 0.4, cap_d - 0.4, 0.10), 6)
 
-    # Paired narrow horizontal slit windows on south (front) face (matching zhixing.jpg)
+    # Paired narrow horizontal slit windows on south face (matching zhixing.jpg)
     south_y = center_y - depth * 0.5
     slit_x_center = center_x - width * 0.22 if plaque_side == "RIGHT" else center_x + width * 0.22
     if not plaque_text:
@@ -357,7 +355,7 @@ def build_stair_tower(
         for dz in (-0.42, 0.42):
             _add_framed_window(
                 bm,
-                (slit_x_center, south_y - 0.02, z_mid + dz),
+                (slit_x_center, south_y - 0.01, z_mid + dz),
                 width=min(width * 0.32, 2.2),
                 height=0.52,
                 facing="SOUTH",
@@ -368,8 +366,10 @@ def build_stair_tower(
                 rows=1,
             )
 
-    # Side 2x2 windows on both E and W faces
-    for side_x, side_dir in ((center_x - width * 0.5 - 0.02, "WEST"), (center_x + width * 0.5 + 0.02, "EAST")):
+    # Side 2x2 windows (skip west gable on Zhili solid brick facade per zhili.jpg)
+    for side_x, side_dir in ((center_x - width * 0.5 - 0.01, "WEST"), (center_x + width * 0.5 + 0.01, "EAST")):
+        if front_facing == side_dir and plaque_text:
+            continue
         for fl in range(floors - 1):
             z_mid = (fl + 0.55) * floor_h
             for dy in (-depth * 0.22, depth * 0.22):
@@ -492,13 +492,15 @@ def build_open_corridor_wing(
     pier_w = 0.62
     for fl in range(floors):
         z_floor = fl * floor_h
-        # Corridor floor slab (white underside)
+        # Corridor floor slab (recessed behind front red-brick spandrel edge so exterior reads burgundy brick)
         _add_bm_box(
             bm,
-            (cx, y_min + corr_depth * 0.5 if corridor_side == "SOUTH" else y_max - corr_depth * 0.5, z_floor + 0.12),
-            (w - 0.4, corr_depth, 0.24),
+            (cx, y_min + corr_depth * 0.5 + 0.14 if corridor_side == "SOUTH" else y_max - corr_depth * 0.5 - 0.14, z_floor + 0.12),
+            (w - 0.5, corr_depth - 0.28, 0.24),
             2,
         )
+        # Red-brick fascia covering the corridor slab front edge
+        _add_bm_box(bm, (cx, corr_y, z_floor + 0.12), (w, 0.36, 0.28), 0)
         # Horizontal red-brick spandrel beam at top of each floor (0.72 m tall)
         _add_bm_box(
             bm,
@@ -645,16 +647,21 @@ def create_tree_prototypes(mats: dict) -> dict[str, bpy.types.Object]:
         _add_bm_cyl(bm, (dx, dy, 4.9 - drape_h * 0.5), 0.18, 0.42, drape_h, segments=6, mat_idx=1)
     trees["willow"] = finalize_bmesh("Proto_Tree_Willow", bm, [mats["Mat_Bark"], mats["Mat_Foliage_Willow"]], pcol, smooth=True)
 
-    # 4. Flowering Magnolia / Cherry (玉兰/樱花) - pink-white spring canopy
+    # 4. Flowering Magnolia / Cherry (玉兰/樱花) - airy multi-cluster pink-white canopy
     bm = bmesh.new()
-    _add_bm_cyl(bm, (0, 0, 1.5), 0.20, 0.11, 3.0, segments=7, mat_idx=0)
+    _add_bm_cyl(bm, (0, 0, 1.4), 0.18, 0.10, 2.8, segments=7, mat_idx=0)
+    for ang in (0.4, 2.5, 4.7):
+        lx, ly = math.cos(ang) * 0.65, math.sin(ang) * 0.65
+        _add_bm_cyl(bm, (lx * 0.5, ly * 0.5, 2.8), 0.08, 0.04, 1.4, segments=6, mat_idx=0, rot_euler=(ly * 0.55, -lx * 0.55, 0))
     for cx, cy, cz, rad in [
-        (0.0, 0.0, 4.3, (1.9, 1.9, 1.4)),
-        (1.2, 0.6, 3.8, (1.4, 1.3, 1.1)),
-        (-1.1, 0.7, 3.9, (1.4, 1.4, 1.1)),
-        (0.1, -1.2, 3.7, (1.5, 1.3, 1.0)),
+        (0.0, 0.0, 4.1, (1.15, 1.15, 0.85)),
+        (1.0, 0.5, 3.6, (0.95, 0.90, 0.72)),
+        (-0.95, 0.6, 3.7, (0.95, 0.92, 0.72)),
+        (0.15, -1.0, 3.5, (1.00, 0.90, 0.70)),
+        (-0.7, -0.7, 4.2, (0.85, 0.85, 0.65)),
+        (0.8, -0.5, 4.0, (0.85, 0.85, 0.65)),
     ]:
-        _add_bm_ico(bm, (cx, cy, cz), rad, subdivisions=2, mat_idx=1, jitter=0.16, rng=rng)
+        _add_bm_ico(bm, (cx, cy, cz), rad, subdivisions=2, mat_idx=1, jitter=0.22, rng=rng)
     trees["blossom"] = finalize_bmesh("Proto_Tree_Blossom", bm, [mats["Mat_Bark"], mats["Mat_Foliage_Blossom"]], pcol, smooth=True)
 
     # 5. Windmill Palm (棕榈) - seen near Zhili Building (zhili.jpg)

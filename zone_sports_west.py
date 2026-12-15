@@ -78,7 +78,7 @@ def _build_running_track(mats: dict, col: bpy.types.Collection) -> tuple[float, 
     _add_ring_ribbon(bm_c, curb_out_pts, outer_pts, z_track - 0.03, z_track + 0.035, 0)
     ac.finalize_bmesh("Track_Curbs", bm_c, [mats["Mat_Concrete_Light"]], col)
 
-    # 2. Track_Lanes: 7 crisp white lane divider lines strictly above z_track (zero Z-fighting)
+    # 2. Track_Lanes: 7 crisp white lane divider lines strictly above z_track (zero Z-fighting, clean tangent chute)
     bm_l = bmesh.new()
     n_lanes = 8
     lane_w = (r_out - r_in) / n_lanes
@@ -87,9 +87,14 @@ def _build_running_track(mats: dict, col: bpy.types.Collection) -> tuple[float, 
         p_out = _stadium_loop(cx, cy, half_str, rk + 0.045, n_arc=28)
         p_in = _stadium_loop(cx, cy, half_str, rk - 0.045, n_arc=28)
         _add_ring_ribbon(bm_l, p_out, p_in, z_mark, z_mark + 0.008, 0)
-        # Straight chute lane extensions on west side
-        lx = cx - rk
-        ac._add_bm_box(bm_l, (lx, cy - half_str - r_out * 0.50, z_mark + 0.004), (0.09, r_out * 0.98, 0.008), 0)
+        # Only extend the outer 3 sprint-chute lines strictly south of the curve tangent without criss-crossing inner curves
+        if k >= n_lanes - 3:
+            lx = cx - rk
+            dy_curve = math.sqrt(max(0.0, r_out * r_out - rk * rk))
+            y_start = cy - half_str - dy_curve - 0.4
+            y_end = cy - half_str - r_out * 1.02
+            if y_start > y_end + 1.0:
+                ac._add_bm_box(bm_l, (lx, 0.5 * (y_start + y_end), z_mark + 0.004), (0.09, y_start - y_end, 0.008), 0)
     ac.finalize_bmesh("Track_Lanes", bm_l, [mats["Mat_White_Sign"]], col)
 
     # 3. Track_Infield_Turf: green striped turf + white football field markings + 2 goals

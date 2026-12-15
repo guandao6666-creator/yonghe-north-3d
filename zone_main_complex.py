@@ -31,15 +31,15 @@ def _build_arch_window(
             return (cx + u, y_face + sign * off, v_z)
         return (y_face + sign * off, cx + u, v_z)
 
-    # Semicircular glass disc + dark backing disc
-    for off, mat_i, rad_s in ((-depth * 0.45, 1, radius - 0.08), (-depth * 0.85, 2, radius - 0.04)):
+    # Semicircular dark backing -> reflective glass -> proud radial mullions (zero wall clipping)
+    for off, mat_i, rad_s in ((0.02, 2, radius - 0.04), (0.06, 1, radius - 0.08)):
         ring = [bm.verts.new(_pt(math.cos(math.pi * i / n_seg) * rad_s, z_base + math.sin(math.pi * i / n_seg) * rad_s, off)) for i in range(n_seg + 1)]
         f = bm.faces.new(ring)
         f.material_index = mat_i
         bmesh.ops.triangulate(bm, faces=[f])
 
     # Outer arch ring segments + inner concentric half-ring
-    for rad_ring, thick in ((radius, 0.14), (radius * 0.56, 0.07)):
+    for rad_ring, thick in ((radius, 0.16), (radius * 0.56, 0.08)):
         for i in range(n_seg):
             a0 = math.pi * i / n_seg
             a1 = math.pi * (i + 1) / n_seg
@@ -48,25 +48,25 @@ def _build_arch_window(
             u = math.cos(am) * rad_ring
             vz = z_base + math.sin(am) * rad_ring
             if facing in ("SOUTH", "NORTH"):
-                ac._add_bm_box(bm, (cx + u, y_face - sign * 0.08, vz), (seg_len, 0.20, thick), 0, rot_euler=(0.0, am - math.pi * 0.5, 0.0))
+                ac._add_bm_box(bm, (cx + u, y_face + sign * 0.09, vz), (seg_len, 0.16, thick), 0, rot_euler=(0.0, am - math.pi * 0.5, 0.0))
             else:
-                ac._add_bm_box(bm, (y_face - sign * 0.08, cx + u, vz), (0.20, seg_len, thick), 0, rot_euler=(am - math.pi * 0.5, 0.0, 0.0))
+                ac._add_bm_box(bm, (y_face + sign * 0.09, cx + u, vz), (0.16, seg_len, thick), 0, rot_euler=(am - math.pi * 0.5, 0.0, 0.0))
 
     # Horizontal base sill & radial mullions
     if facing in ("SOUTH", "NORTH"):
-        ac._add_bm_box(bm, (cx, y_face - sign * 0.06, z_base), (radius * 2.04, 0.24, 0.14), 0)
+        ac._add_bm_box(bm, (cx, y_face + sign * 0.09, z_base), (radius * 2.04, 0.20, 0.14), 0)
         for i in range(1, 6):
             ang = math.pi * i / 6.0
             um = math.cos(ang) * radius * 0.5
             zm = z_base + math.sin(ang) * radius * 0.5
-            ac._add_bm_box(bm, (cx + um, y_face - sign * 0.09, zm), (radius, 0.12, 0.065), 0, rot_euler=(0.0, -ang, 0.0))
+            ac._add_bm_box(bm, (cx + um, y_face + sign * 0.085, zm), (radius, 0.10, 0.07), 0, rot_euler=(0.0, -ang, 0.0))
     else:
-        ac._add_bm_box(bm, (y_face - sign * 0.06, cx, z_base), (0.24, radius * 2.04, 0.14), 0)
+        ac._add_bm_box(bm, (y_face + sign * 0.09, cx, z_base), (0.20, radius * 2.04, 0.14), 0)
         for i in range(1, 6):
             ang = math.pi * i / 6.0
             um = math.cos(ang) * radius * 0.5
             zm = z_base + math.sin(ang) * radius * 0.5
-            ac._add_bm_box(bm, (y_face - sign * 0.09, cx + um, zm), (0.12, radius, 0.065), 0, rot_euler=(ang, 0.0, 0.0))
+            ac._add_bm_box(bm, (y_face + sign * 0.085, cx + um, zm), (0.10, radius, 0.07), 0, rot_euler=(ang, 0.0, 0.0))
 
     return ac.finalize_bmesh(name, bm, [mats["Mat_Window_Frame"], mats["Mat_Glass_Teal"], mats["Mat_Interior_Dark"]], col)
 
@@ -450,7 +450,7 @@ def build_zone_main_complex(mats: dict, trees: dict) -> bpy.types.Collection:
         (34, 95, "camphor"), (46, 91, "blossom"), (58, 93, "camphor"),
         # Courtyards between Row 2 and Row 3 (palms & camphors near Zhili / Zhixing)
         (-62, 134, "palm"), (-54, 132, "camphor"), (-42, 136, "blossom"), (-32, 132, "camphor"),
-        (32, 132, "camphor"), (44, 136, "blossom"), (56, 133, "camphor"), (65, 131, "palm"),
+        (32, 132, "camphor"), (40, 136, "blossom"), (48, 133, "camphor"), (65, 131, "palm"),
         # Lush park garden behind Row 3 West (y: 168..200)
         (-66, 174, "camphor"), (-52, 176, "camphor"), (-38, 172, "blossom"), (-26, 178, "camphor"),
         (-62, 192, "camphor"), (-46, 190, "camphor"), (-30, 194, "cedar"), (-70, 186, "palm"),

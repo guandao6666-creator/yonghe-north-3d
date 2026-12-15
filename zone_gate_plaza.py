@@ -203,9 +203,9 @@ def _build_main_gate(mats: dict, props: dict, col: bpy.types.Collection) -> None
         "Gate_Text_Signature",
         config.SIGNAGE_TEXT["gate_signature"],
         "calligraphy",
-        size=0.45,
-        extrude=0.05,
-        location=(-14.3, -0.45, 1.02),
+        size=0.52,
+        extrude=0.06,
+        location=(-14.3, -0.46, 0.98),
         rotation_deg=(90.0, 0.0, 0.0),
         mat=mats["Mat_Gold_Sign"],
         col=col,
@@ -295,10 +295,13 @@ def _build_entry_axis_and_plaza(mats: dict, trees: dict, props: dict, col: bpy.t
         ac._add_bm_box(bm_pl, (0.0, gy, z_p + 0.008), (36.0, 0.38, 0.012), 1)
     ac.finalize_bmesh("Plaza_FlagPaving", bm_pl, [mats["Mat_Concrete_Light"], mats["Mat_Concrete_Dark"]], col)
 
-    # 2. Central Rectangular Reflecting Pool (y: 10..21)
+    # 2. Central Rectangular Reflecting Pool (y: 10..21) - 4 hollow rim walls + exposed emerald water
     bm_rp = bmesh.new()
-    ac._add_bm_box(bm_rp, (0.0, 15.5, 0.24), (10.2, 11.2, 0.44), 0)   # dark-red brick rim outer
-    ac._add_bm_box(bm_rp, (0.0, 15.5, 0.30), (9.2, 10.2, 0.14), 1)    # raised emerald water basin
+    ac._add_bm_box(bm_rp, (0.0, 10.15, 0.26), (10.2, 0.50, 0.44), 0)  # south rim
+    ac._add_bm_box(bm_rp, (0.0, 20.85, 0.26), (10.2, 0.50, 0.44), 0)  # north rim
+    ac._add_bm_box(bm_rp, (-4.85, 15.5, 0.26), (0.50, 10.2, 0.44), 0) # west rim
+    ac._add_bm_box(bm_rp, (4.85, 15.5, 0.26), (0.50, 10.2, 0.44), 0)  # east rim
+    ac._add_bm_box(bm_rp, (0.0, 15.5, 0.34), (9.2, 10.2, 0.10), 1)    # visible emerald water surface
     ac._add_bm_box(bm_rp, (0.0, 9.6, 0.22), (3.4, 0.7, 0.38), 2)      # south stone feature slab
     ac.finalize_bmesh("Entry_ReflectingPool", bm_rp, [mats["Mat_RedBrick_Dark"], mats["Mat_Water_Pond"], mats["Mat_Granite_Beige"]], col)
 
@@ -378,10 +381,11 @@ def _build_entry_axis_and_plaza(mats: dict, trees: dict, props: dict, col: bpy.t
                 f.material_index = 2
         ac.finalize_bmesh(pname, bm_p, [mats["Mat_Stainless_Steel"], mats["Mat_Gold_Sign"], fmat], col, smooth=True)
 
-    # 7. Antique Bronze Multi-Globe Ceremonial Lampposts (10 along entry axis & gate piers)
+    # 7. Antique Bronze Multi-Globe Ceremonial Lampposts (11 along entry axis, gate pier & guardhouse roof)
     lamp_locs = [
         (-10.7, 0.0, 4.70),   # atop left gate tall pier
-        (22.2, 0.8, 0.0),     # beside right guardhouse
+        (20.8, -0.3, 4.22),   # front corner of right guardhouse roof (hero-gate.jpg)
+        (23.0, 0.8, 0.0),     # beside right guardhouse
         (-14.5, 11.0, z_p),
         (14.5, 11.0, z_p),
         (-14.5, 25.0, z_p),
@@ -440,24 +444,27 @@ def _populate_front_gardens(
         sc = rng.uniform(0.95, 1.25)
         ac.place_instance(trees["willow"], f"Tree_Willow_{i:02d}", (wx, wy, 0.02), col, scale=(sc, sc, sc), rot_z=rng.uniform(0, 6.28))
 
-    # 3. White magnolia / blossom trees behind left gate wall (inscription.jpg) & garden accents
-    blossom_locs = [(-22.0, 4.5), (-18.0, 5.2), (-14.0, 5.0), (-26.5, 44.5), (27.5, 44.5), (42.0, 46.5)]
+    # 3. Delicate flowering accent trees tucked deeper in gardens (replace giant white blobs behind gate wall with lush green camphors)
+    blossom_locs = [(-29.0, 44.5), (29.5, 44.5), (44.0, 48.0)]
     for i, (bx, by) in enumerate(blossom_locs, 1):
-        sc = rng.uniform(0.9, 1.2)
+        sc = rng.uniform(0.82, 1.0)
         ac.place_instance(trees["blossom"], f"Tree_Blossom_{i:02d}", (bx, by, 0.02), col, scale=(sc, sc, sc), rot_z=rng.uniform(0, 6.28))
 
-    # 4. Lush camphor trees across SW/SE front gardens and Beihuan Road boulevard sidewalks
+    # 4. Lush dense camphor trees behind gate wall, around both heart ponds & along Beihuan Road
     camphor_locs = [
+        (-25.5, 4.8), (-19.5, 6.8), (-13.5, 7.2),
         (-63.0, 45.0), (-53.0, 47.0), (-41.0, 48.0), (-31.0, 51.0), (-64.0, 5.0),
+        (-65.0, 26.0), (-26.5, 24.0), (-48.0, 54.0), (-36.0, 56.0),
         (26.0, 52.0), (38.0, 50.0), (52.0, 49.0), (64.0, 47.0), (72.5, 44.0),
         (28.0, 4.5), (72.0, 4.0), (45.0, 55.0), (60.0, 56.0), (-55.0, 55.0),
+        (74.0, 26.0), (26.5, 25.0), (68.0, 52.0), (34.0, 56.0),
     ]
-    # Boulevard street trees along Beihuan Road north & south sidewalks
-    for sx in range(-185, 115, 14):
+    # Boulevard street trees along extended Beihuan Road north & south sidewalks
+    for sx in range(-280, 200, 14):
         if -26 <= sx <= 26:
             continue
         camphor_locs.append((float(sx), -6.5))
-    for sx in range(-185, 115, 16):
+    for sx in range(-280, 200, 16):
         camphor_locs.append((float(sx), -41.0))
 
     for i, (cx, cy) in enumerate(camphor_locs, 1):
@@ -473,6 +480,8 @@ def build_zone_gate_plaza(mats: dict, trees: dict, props: dict) -> bpy.types.Col
     _, west_pts = _build_heart_pond("Pond_Heart_West", cx=-44.5, cy=24.5, rx=17.5, ry=15.0, rot_deg=-8.0, mats=mats, col=col)
     _, east_pts = _build_heart_pond("Pond_Heart_East", cx=51.0, cy=22.0, rx=20.0, ry=16.5, rot_deg=6.0, mats=mats, col=col)
 
+    # Wide muted suburban horizon plane far below campus/roads to eliminate ocean-void edges
+    ac.create_box("Horizon_Ground", (-50.0, 230.0, -1.65), (4200.0, 4200.0, 0.5), mats["Mat_Lawn_Grass"], col)
     _build_ground_with_pond_cutouts(west_pts, east_pts, mats, col)
     _build_beihuan_road(mats, col)
     _build_main_gate(mats, props, col)

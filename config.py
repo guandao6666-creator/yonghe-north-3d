@@ -80,8 +80,8 @@ ZONES = {
         "wall_h": 2.4,
     },
     "south_road": {
-        "x_min": -220.0,
-        "x_max": 140.0,
+        "x_min": -320.0,
+        "x_max": 240.0,
         "y_min": -38.0,
         "y_max": -10.0,
     },

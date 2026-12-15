@@ -1,5 +1,10 @@
-﻿*.blend1
+﻿*.blend
+*.blend1
 __pycache__/
 *.pyc
 .superpowers/
+renders/
+renders_test/
+
+
 
