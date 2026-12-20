@@ -136,6 +136,35 @@ function createRoofTarTexture() {
   }, 0.14, true);
 }
 
+function createBlackGraniteTexture() {
+  return makeCanvasTexture(256, (ctx, s) => {
+    ctx.fillStyle = '#272a2e';
+    ctx.fillRect(0, 0, s, s);
+    const rows = 4;
+    const cols = 2;
+    const rh = s / rows;
+    const cw = s / cols;
+    let seed = 8848;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const v = Math.floor(38 + rand() * 16);
+        ctx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
+        ctx.fillRect(c * cw + 1, r * rh + 1, cw - 2, rh - 2);
+      }
+    }
+    for (let i = 0; i < 900; i++) {
+      const shade = rand() > 0.5 ? 'rgba(120,126,134,0.08)' : 'rgba(12,14,16,0.14)';
+      ctx.fillStyle = shade;
+      const r = 1 + rand() * 6;
+      ctx.fillRect(rand() * s, rand() * s, r, r);
+    }
+  }, 0.42, true);
+}
+
 export function enhanceCampusMaterials(root) {
   const texBrick = createBrickTexture('#7a2b24', '#63221d', '#494442');
   const texBrickDark = createBrickTexture('#682520', '#521d19', '#3f3b3a');
@@ -146,6 +175,7 @@ export function enhanceCampusMaterials(root) {
   const texRoofTar = createRoofTarTexture();
   const texRoofGrey = createNoiseTexture('#7e807d', '#5c5e5c', 0.18, 20);
   const texTrack = createNoiseTexture('#8c2c24', '#6c201a', 0.40, 8);
+  const texBlackGranite = createBlackGraniteTexture();
 
   const waterMaterials = [];
   const seen = new Set();
@@ -207,6 +237,22 @@ export function enhanceCampusMaterials(root) {
         mat.color.setHex(0xebb548);
         mat.roughness = 0.22;
         mat.metalness = 0.92;
+      } else if (name === 'Mat_Gold_Calligraphy') {
+        mat.color.setHex(0xefd38a);
+        mat.roughness = 0.20;
+        mat.metalness = 0.88;
+      } else if (name === 'Mat_Gate_BlackGranite') {
+        mat.map = texBlackGranite;
+        mat.color.setHex(0xffffff);
+        mat.roughness = 0.36;
+        mat.metalness = 0.08;
+      } else if (name === 'Mat_Flag_Red') {
+        mat.color.setHex(0xffffff);
+        mat.roughness = 0.78;
+        mat.metalness = 0.0;
+        mat.side = THREE.DoubleSide;
+      } else if (name === 'Mat_Flag_Blue' || name === 'Mat_Flag_Yellow') {
+        mat.side = THREE.DoubleSide;
       } else if (name === 'Mat_Dome_Metal') {
         mat.color.setHex(0xb8c2cc);
         mat.roughness = 0.30;

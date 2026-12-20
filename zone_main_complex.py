@@ -175,10 +175,12 @@ def _build_dexin_hub(mats: dict, col: bpy.types.Collection) -> None:
     upper_h = h6 - fh
     ac._add_bm_box(bm, (cx, cy, fh + upper_h * 0.5), (w, d, upper_h), 0)
 
-    # North flanking tall solid-brick buttress towers carrying 永馨楼 (East) & 和馨楼 (West) (drone #20)
-    for bx_t in (-11.2, 11.2):
+    # North flanking tall solid-brick buttress towers carrying 永馨楼 (East) & 和馨楼 (West) (Photo 1 / drone #20)
+    for bx_t, pipe_x in ((-11.2, -8.78), (11.2, 8.78)):
         ac._add_bm_box(bm, (bx_t, y1 + 1.25, h6 * 0.5 + 0.55), (4.6, 2.5, h6 + 1.1), 0)
         ac._add_bm_box(bm, (bx_t, y1 + 1.25, h6 + 1.18), (4.85, 2.75, 0.16), 6)
+        # White vertical rainwater downpipes along inner corners of North flanking towers (Photo 1)
+        ac._add_bm_cyl(bm, (pipe_x, y1 + 2.42, h6 * 0.5), 0.075, 0.075, h6 - 0.4, segments=8, mat_idx=6)
 
     # 2F Wide Teal Grid Curtain Wall (South)
     ac._add_framed_window(bm, (cx, y0 - 0.04, fh * 1.54), 18.8, 2.75, "SOUTH", 3, 4, 5, cols=8, rows=2)
@@ -205,9 +207,12 @@ def _build_dexin_hub(mats: dict, col: bpy.types.Collection) -> None:
     for sx in (-9.6, 9.6):
         ac._add_framed_window(bm, (sx, y0 - 0.04, z6), 2.8, 2.45, "SOUTH", 3, 4, 5, cols=2, rows=2)
 
-    # North Facade (2F–6F): Large black rectangular LED display screen above 2F + recessed central glass bay (drone #20)
-    ac._add_bm_box(bm, (cx, y1 + 0.16, fh * 1.75), (8.4, 0.24, 3.1), 9)  # Black LED display screen
-    ac._add_bm_box(bm, (cx, y1 + 0.10, fh * 1.75), (8.7, 0.18, 3.35), 2)  # Dark frame bezel
+    # North Facade (2F–6F): Large black LED display screen with crisp white/silver outer border (Photo 1)
+    ac._add_bm_box(bm, (cx, y1 + 0.20, fh * 1.78), (8.2, 0.22, 3.05), 9)   # Black LED display screen
+    ac._add_bm_box(bm, (cx, y1 + 0.14, fh * 1.78), (9.0, 0.24, 3.65), 6)   # Crisp white/silver aluminum outer frame
+    # Top attic clerestory strip (4 horizontal dark transom windows under North parapet, Photo 1)
+    for cx_w in (-6.6, -2.2, 2.2, 6.6):
+        ac._add_framed_window(bm, (cx_w, y1 + 0.04, h6 + 0.62), 2.8, 0.72, "NORTH", 3, 4, 5, cols=2, rows=1)
     for fl in (2, 3, 4):
         zm = (fl + 0.54) * fh
         ac._add_framed_window(bm, (cx, y1 + 0.04, zm), 6.2, 3.15, "NORTH", 3, 4, 5, cols=4, rows=2)
@@ -554,6 +559,53 @@ def build_zone_main_complex(mats: dict, trees: dict) -> bpy.types.Collection:
 
     # Tall lattice steel telecom antenna tower beside NE corner of Zhixing Building (drone #12/#13/#30)
     _build_telecom_tower("Zhixing_Telecom_Tower", e3x1 + 1.5, e3y1 + 2.8, mats, col)
+
+    # 5b. Photo-referenced Ground-Floor Details (Photos 1, 7, 9):
+    # - 慧馨楼 & 智馨楼 1F white motto walls + freestanding yellow-backed covered bulletin boards
+    # - 知行楼 & 知理楼 inner-corner glass bulletin showcases + spherical stone bollards facing Central Avenue
+    bm_det = bmesh.new()
+    # Yellow-backed covered bulletin boards in front of 慧馨楼 (W1) & 智馨楼 (E1) (Photos 7 & 9)
+    for bbx, bby in ((-66.0, 60.5), (66.0, 60.5)):
+        for px in (-1.65, 1.65):
+            ac._add_bm_box(bm_det, (bbx + px, bby, 1.25), (0.09, 0.09, 2.50), 0)
+        ac._add_bm_box(bm_det, (bbx, bby, 2.52), (3.85, 0.82, 0.10), 0, rot_euler=(0.08, 0.0, 0.0))
+        ac._add_bm_box(bm_det, (bbx, bby, 1.48), (3.20, 0.12, 1.38), 0)
+        ac._add_bm_box(bm_det, (bbx, bby - 0.05, 1.48), (3.04, 0.04, 1.22), 1)
+        ac._add_bm_box(bm_det, (bbx, bby + 0.05, 1.48), (3.04, 0.04, 1.22), 1)
+    # 慧馨楼 & 智馨楼 1F ground-floor white motto accent wall panels + red banner (Photos 7 & 9)
+    ac._add_bm_box(bm_det, (-61.0, 66.5, 1.85), (5.8, 0.12, 2.8), 2)
+    ac._add_bm_box(bm_det, (61.0, 66.5, 1.85), (5.8, 0.12, 2.8), 2)
+    ac._add_bm_box(bm_det, (61.0, 66.40, 1.95), (5.2, 0.04, 0.72), 3)  # red motto banner on 智馨楼 1F
+    # 知行楼 & 知理楼 inner-corner ground-floor bulletin showcases + spherical stone bollards (Photo 1)
+    for sx_sign, gx_in in ((-1.0, w3x1), (1.0, e3x0)):
+        ac._add_bm_box(bm_det, (gx_in + sx_sign * 0.18, w3y1 - 2.4, 1.55), (0.24, 3.8, 2.4), 0)
+        ac._add_bm_box(bm_det, (gx_in + sx_sign * 0.31, w3y1 - 2.4, 1.55), (0.04, 3.5, 2.1), 1)
+        for by_sp in (w3y1 - 0.4, w3y1 - 1.3, w3y1 - 2.2):
+            ac._add_bm_ico(bm_det, (gx_in + sx_sign * 0.85, by_sp, 0.28), (0.28, 0.28, 0.28), subdivisions=2, mat_idx=4)
+    ac.finalize_bmesh(
+        "MainComplex_GroundDetails",
+        bm_det,
+        [
+            mats["Mat_Window_Frame_Dark"], mats["Mat_Bulletin_Yellow"],
+            mats["Mat_Plaster_White"], mats["Mat_Bulletin_Red"], mats["Mat_Concrete_Light"],
+        ],
+        col,
+    )
+    # 慧馨楼 1F school motto text (Photo 7)
+    ac.create_3d_text(
+        "Huixin_Motto_Text",
+        "诚信和谐  勤奋创新",
+        "slogan",
+        size=0.44,
+        extrude=0.02,
+        location=(-61.0, 66.40, 2.05),
+        rotation_deg=(90.0, 0.0, 0.0),
+        mat=mats["Mat_Lintel_Dark"],
+        col=col,
+    )
+    # Tall Deodar cedars flanking outer corners of 慧馨楼 & 智馨楼 (Photos 7 & 9)
+    for idx_c, (cx_c, cy_c) in enumerate(((-77.5, 62.5), (-76.0, 68.0), (77.5, 62.5), (76.0, 68.0)), 1):
+        ac.place_instance(trees["cedar"], f"Tree_WingCedar_{idx_c:02d}", (cx_c, cy_c, config.ELEV["lawn"]), col, scale=(1.12, 1.12, 1.18))
 
     # 6. Inner Courtyard Lawns & Walkways (between Row 1-2 and Row 2-3)
     bm_c = bmesh.new()

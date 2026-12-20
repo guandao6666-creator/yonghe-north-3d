@@ -1,10 +1,11 @@
-﻿*.blend
-*.blend1
+﻿*.blend1
 __pycache__/
 *.pyc
 .superpowers/
 renders/
 renders_test/
+renders_drone_preview/
+.DS_Store
 
 
 

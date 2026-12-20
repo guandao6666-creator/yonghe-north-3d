@@ -1,6 +1,7 @@
 """Cycles PBR material library and Blender 5.3.1 sky worlds for North Yonghe High School."""
 import math
 import bpy
+import numpy as np
 
 
 def _new_mat(name: str) -> tuple[bpy.types.Material, bpy.types.NodeTree, bpy.types.Node, bpy.types.Node]:
@@ -145,6 +146,85 @@ def _add_simple_pbr(
     if emission_strength > 0.0:
         bsdf.inputs["Emission Color"].default_value = color
         bsdf.inputs["Emission Strength"].default_value = emission_strength
+    return mat
+
+
+def _build_china_flag_material() -> bpy.types.Material:
+    """Create a GB 12982-2004 compliant Five-Star Red Flag (五星红旗) PBR fabric material
+    with an embedded, anti-aliased 1200x800 packed image texture."""
+    img_name = "Tex_China_Flag"
+    if img_name in bpy.data.images:
+        bpy.data.images.remove(bpy.data.images[img_name])
+
+    w, h = 1200, 800
+    # Grid coords: gx in [0, 30] left->right, gy in [0, 20] top->bottom
+    xs = (np.arange(w, dtype=np.float32) + 0.5) / w * 30.0
+    ys = (1.0 - (np.arange(h, dtype=np.float32) + 0.5) / h) * 20.0
+    gx, gy = np.meshgrid(xs, ys)
+
+    # Standard 5 stars: (cx, cy, R, theta0) in (x-right, y-down) coordinates
+    stars = [
+        (5.0, 5.0, 3.0, -math.pi * 0.5),
+        (10.0, 2.0, 1.0, math.atan2(5.0 - 2.0, 5.0 - 10.0)),
+        (12.0, 4.0, 1.0, math.atan2(5.0 - 4.0, 5.0 - 12.0)),
+        (12.0, 7.0, 1.0, math.atan2(5.0 - 7.0, 5.0 - 12.0)),
+        (10.0, 9.0, 1.0, math.atan2(5.0 - 9.0, 5.0 - 10.0)),
+    ]
+    sin36 = math.sin(math.radians(36.0))
+    r_in_ratio = math.sin(math.radians(18.0)) / math.sin(math.radians(54.0))
+    sector = 2.0 * math.pi / 5.0
+    half_sector = math.pi / 5.0
+
+    star_mask = np.zeros((h, w), dtype=np.float32)
+    aa_w = 0.035  # smooth anti-aliasing edge width in grid units
+    for cx, cy, R, theta0 in stars:
+        dx = gx - cx
+        dy = gy - cy
+        r = np.hypot(dx, dy)
+        ang = np.arctan2(dy, dx)
+        rel = np.mod(ang - theta0, sector)
+        phi = np.abs(rel - half_sector)
+        phi = half_sector - phi  # 0 at tip, 36 deg at inner valley
+        r_in = R * r_in_ratio
+        r_edge = (R * r_in * sin36) / (r_in * np.sin(half_sector - phi) + R * np.sin(phi) + 1e-7)
+        cov = np.clip((r_edge - r) / aa_w + 0.5, 0.0, 1.0)
+        star_mask = np.maximum(star_mask, cov)
+
+    # Rich authentic China Flag red & bright golden-yellow stars (calibrated for AgX sunlight)
+    red_rgb = np.array([0.74, 0.032, 0.022], dtype=np.float32)
+    gold_rgb = np.array([0.99, 0.78, 0.00], dtype=np.float32)
+    rgba = np.ones((h, w, 4), dtype=np.float32)
+    rgba[:, :, :3] = red_rgb[None, None, :] * (1.0 - star_mask[:, :, None]) + gold_rgb[None, None, :] * star_mask[:, :, None]
+
+    img = bpy.data.images.new(img_name, width=w, height=h, alpha=False, float_buffer=False)
+    img.colorspace_settings.name = "sRGB"
+    img.pixels.foreach_set(rgba.ravel())
+    img.pack()
+
+    mat, nt, bsdf, _ = _new_mat("Mat_Flag_Red")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = img
+    tex.extension = "EXTEND"
+    nt.links.new(tc.outputs["UV"], tex.inputs["Vector"])
+    nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+
+    # Subtle woven polyester/silk fabric grain & slight translucency
+    n_fab = nt.nodes.new("ShaderNodeTexNoise")
+    n_fab.inputs["Scale"].default_value = 90.0
+    n_fab.inputs["Detail"].default_value = 4.0
+    nt.links.new(tc.outputs["UV"], n_fab.inputs["Vector"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.04
+    bump.inputs["Distance"].default_value = 0.005
+    nt.links.new(n_fab.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    bsdf.inputs["Roughness"].default_value = 0.78
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.14
+    if "Subsurface Weight" in bsdf.inputs:
+        bsdf.inputs["Subsurface Weight"].default_value = 0.05
     return mat
 
 
@@ -531,7 +611,7 @@ def create_material_library() -> dict[str, bpy.types.Material]:
         noise_scale=10.0,
         bump_strength=0.05,
     )
-    mats["Mat_Flag_Red"] = _add_simple_pbr("Mat_Flag_Red", (0.58, 0.018, 0.015, 1.0), roughness=0.72)
+    mats["Mat_Flag_Red"] = _build_china_flag_material()
     mats["Mat_Flag_Blue"] = _add_simple_pbr("Mat_Flag_Blue", (0.03, 0.24, 0.52, 1.0), roughness=0.72)
     mats["Mat_Flag_Yellow"] = _add_simple_pbr("Mat_Flag_Yellow", (0.75, 0.55, 0.08, 1.0), roughness=0.72)
     mats["Mat_Solar_Blue"] = _add_simple_pbr(
@@ -668,6 +748,145 @@ def create_material_library() -> dict[str, bpy.types.Material]:
         roughness=0.80,
         noise_scale=3.0,
         bump_strength=0.05,
+    )
+    # Photo-referenced architectural materials (green bleachers, frosted polycarbonate canopy, yellow bulletin, blue posters)
+    mats["Mat_Bleacher_Green"] = _add_noise_pbr(
+        "Mat_Bleacher_Green",
+        base_col=(0.17, 0.28, 0.18, 1.0),
+        alt_col=(0.12, 0.21, 0.13, 1.0),
+        roughness=0.84,
+        noise_scale=6.0,
+        bump_strength=0.10,
+    )
+    mats["Mat_Polycarbonate"] = _add_simple_pbr(
+        "Mat_Polycarbonate",
+        (0.84, 0.87, 0.84, 1.0),
+        roughness=0.28,
+        metallic=0.05,
+        coat=0.65,
+    )
+    mats["Mat_Bulletin_Yellow"] = _add_simple_pbr(
+        "Mat_Bulletin_Yellow",
+        (0.76, 0.62, 0.14, 1.0),
+        roughness=0.52,
+    )
+    mats["Mat_Poster_Blue"] = _add_simple_pbr(
+        "Mat_Poster_Blue",
+        (0.14, 0.36, 0.60, 1.0),
+        roughness=0.35,
+        coat=0.40,
+    )
+    # Realistic flamed/honed dark charcoal-black granite blocks with subtle X-Z stone seams & mineral mottling
+    mat_gbg, nt_gbg, bsdf_gbg, _ = _new_mat("Mat_Gate_BlackGranite")
+    tc_gbg = nt_gbg.nodes.new("ShaderNodeTexCoord")
+
+    # Map Object (X + Y, Z) -> Brick (U, V) so both horizontal & vertical granite slab seams show on vertical faces
+    sep_gbg = nt_gbg.nodes.new("ShaderNodeSeparateXYZ")
+    add_xy_gbg = nt_gbg.nodes.new("ShaderNodeMath")
+    add_xy_gbg.operation = "ADD"
+    comb_gbg = nt_gbg.nodes.new("ShaderNodeCombineXYZ")
+    nt_gbg.links.new(tc_gbg.outputs["Object"], sep_gbg.inputs["Vector"])
+    nt_gbg.links.new(sep_gbg.outputs["X"], add_xy_gbg.inputs[0])
+    nt_gbg.links.new(sep_gbg.outputs["Y"], add_xy_gbg.inputs[1])
+    nt_gbg.links.new(add_xy_gbg.outputs["Value"], comb_gbg.inputs["X"])
+    nt_gbg.links.new(sep_gbg.outputs["Z"], comb_gbg.inputs["Y"])
+
+    # Stone block seams (ashlar cladding panels ~1.10m x 0.60m)
+    brk_gbg = nt_gbg.nodes.new("ShaderNodeTexBrick")
+    brk_gbg.offset = 0.0
+    brk_gbg.inputs["Scale"].default_value = 0.90
+    brk_gbg.inputs["Brick Width"].default_value = 1.10
+    brk_gbg.inputs["Row Height"].default_value = 0.60
+    brk_gbg.inputs["Mortar Size"].default_value = 0.007
+    brk_gbg.inputs["Mortar Smooth"].default_value = 0.20
+    brk_gbg.inputs["Color1"].default_value = (0.018, 0.020, 0.024, 1.0)
+    brk_gbg.inputs["Color2"].default_value = (0.012, 0.014, 0.017, 1.0)
+    brk_gbg.inputs["Mortar"].default_value = (0.006, 0.007, 0.008, 1.0)
+    nt_gbg.links.new(comb_gbg.outputs["Vector"], brk_gbg.inputs["Vector"])
+
+    # Medium-scale granite clouding / weathered mineral mottling
+    n_cloud = nt_gbg.nodes.new("ShaderNodeTexNoise")
+    n_cloud.inputs["Scale"].default_value = 2.6
+    n_cloud.inputs["Detail"].default_value = 8.0
+    n_cloud.inputs["Roughness"].default_value = 0.68
+    nt_gbg.links.new(tc_gbg.outputs["Object"], n_cloud.inputs["Vector"])
+
+    # Fine crystalline granite grain
+    n_fine = nt_gbg.nodes.new("ShaderNodeTexNoise")
+    n_fine.inputs["Scale"].default_value = 55.0
+    n_fine.inputs["Detail"].default_value = 6.0
+    n_fine.inputs["Roughness"].default_value = 0.72
+    nt_gbg.links.new(tc_gbg.outputs["Object"], n_fine.inputs["Vector"])
+
+    # Mix subtle charcoal-gray stone veining into deep black granite (stays authentically dark!)
+    mr_cloud = nt_gbg.nodes.new("ShaderNodeMapRange")
+    mr_cloud.inputs["From Min"].default_value = 0.35
+    mr_cloud.inputs["From Max"].default_value = 0.75
+    mr_cloud.inputs["To Min"].default_value = 0.0
+    mr_cloud.inputs["To Max"].default_value = 0.55
+    nt_gbg.links.new(n_cloud.outputs["Fac"], mr_cloud.inputs["Value"])
+
+    mix_col1 = nt_gbg.nodes.new("ShaderNodeMix")
+    mix_col1.data_type = "RGBA"
+    mix_col1.inputs["B"].default_value = (0.048, 0.052, 0.058, 1.0)
+    nt_gbg.links.new(mr_cloud.outputs["Result"], mix_col1.inputs["Factor"])
+    nt_gbg.links.new(brk_gbg.outputs["Color"], mix_col1.inputs["A"])
+
+    # Subtle mineral speckle brightness modulation (dark charcoal range only)
+    mr_fine = nt_gbg.nodes.new("ShaderNodeMapRange")
+    mr_fine.inputs["From Min"].default_value = 0.3
+    mr_fine.inputs["From Max"].default_value = 0.8
+    mr_fine.inputs["To Min"].default_value = 0.0
+    mr_fine.inputs["To Max"].default_value = 0.25
+    nt_gbg.links.new(n_fine.outputs["Fac"], mr_fine.inputs["Value"])
+
+    mix_col2 = nt_gbg.nodes.new("ShaderNodeMix")
+    mix_col2.data_type = "RGBA"
+    mix_col2.inputs["B"].default_value = (0.068, 0.072, 0.078, 1.0)
+    nt_gbg.links.new(mr_fine.outputs["Result"], mix_col2.inputs["Factor"])
+    nt_gbg.links.new(mix_col1.outputs["Result"], mix_col2.inputs["A"])
+    nt_gbg.links.new(mix_col2.outputs["Result"], bsdf_gbg.inputs["Base Color"])
+
+    # Subtle roughness variation (honed/flamed semi-gloss granite sheen)
+    mr_gbg = nt_gbg.nodes.new("ShaderNodeMapRange")
+    mr_gbg.inputs["From Min"].default_value = 0.25
+    mr_gbg.inputs["From Max"].default_value = 0.75
+    mr_gbg.inputs["To Min"].default_value = 0.28
+    mr_gbg.inputs["To Max"].default_value = 0.50
+    nt_gbg.links.new(n_cloud.outputs["Fac"], mr_gbg.inputs["Value"])
+    nt_gbg.links.new(mr_gbg.outputs["Result"], bsdf_gbg.inputs["Roughness"])
+    bsdf_gbg.inputs["Coat Weight"].default_value = 0.18
+    bsdf_gbg.inputs["Coat Roughness"].default_value = 0.32
+
+    # Combined bump: slab mortar seams + mineral grain
+    m_bump = nt_gbg.nodes.new("ShaderNodeMath")
+    m_bump.operation = "MULTIPLY_ADD"
+    m_bump.inputs[1].default_value = 0.45
+    nt_gbg.links.new(n_fine.outputs["Fac"], m_bump.inputs[0])
+    nt_gbg.links.new(brk_gbg.outputs["Fac"], m_bump.inputs[2])
+    bump_gbg = nt_gbg.nodes.new("ShaderNodeBump")
+    bump_gbg.inputs["Strength"].default_value = 0.18
+    bump_gbg.inputs["Distance"].default_value = 0.016
+    nt_gbg.links.new(m_bump.outputs["Value"], bump_gbg.inputs["Height"])
+    nt_gbg.links.new(bump_gbg.outputs["Normal"], bsdf_gbg.inputs["Normal"])
+    mats["Mat_Gate_BlackGranite"] = mat_gbg
+
+    # Warm champagne-gold brushed metal for front gate calligraphy ('固始永和高级中学 / 姜春云题')
+    mats["Mat_Gold_Calligraphy"] = _add_simple_pbr(
+        "Mat_Gold_Calligraphy",
+        (0.95, 0.82, 0.48, 1.0),
+        roughness=0.20,
+        metallic=0.88,
+        coat=0.35,
+    )
+    # Soft lilac/purple flower cluster at foot of gate sign wall
+    mats["Mat_Flower_Purple"] = _add_noise_pbr(
+        "Mat_Flower_Purple",
+        base_col=(0.48, 0.22, 0.46, 1.0),
+        alt_col=(0.30, 0.12, 0.30, 1.0),
+        roughness=0.72,
+        noise_scale=32.0,
+        bump_strength=0.14,
     )
     return mats
 

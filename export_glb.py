@@ -66,6 +66,13 @@ def export_campus_glb() -> None:
             continue
         mesh = obj.data
         processed_meshes.add(mesh)
+        # Preserve handcrafted UVs on meshes that carry image-texture materials (e.g. Five-Star Red Flag)
+        has_image_tex = any(
+            m and m.use_nodes and m.node_tree and any(n.type == "TEX_IMAGE" for n in m.node_tree.nodes)
+            for m in mesh.materials
+        )
+        if has_image_tex and mesh.uv_layers:
+            continue
         if not mesh.uv_layers:
             mesh.uv_layers.new(name="UVMap")
         uv_layer = mesh.uv_layers.active.data

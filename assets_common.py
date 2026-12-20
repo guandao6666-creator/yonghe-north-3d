@@ -1,6 +1,8 @@
 """Reusable bmesh architectural builders, 3D Chinese signage, and instanced
 tree/prop prototypes for North Yonghe High School (Blender 5.3.1)."""
+import json
 import math
+import os
 import random
 import bpy
 import bmesh
@@ -166,6 +168,69 @@ def create_box(
         )
     obj = finalize_bmesh(name, bm, [mat], col)
     obj.location = center
+    return obj
+
+
+def create_calligraphy_mesh_from_json(
+    name: str,
+    json_path: str,
+    region_key: str,
+    wall_width: float,
+    wall_height: float,
+    location: tuple[float, float, float],
+    rotation_deg: tuple[float, float, float],
+    mat: bpy.types.Material,
+    col: bpy.types.Collection,
+    ny_bot: float = 0.09,
+    ny_top: float = 0.59,
+    extrude: float = 0.036,
+    bevel_depth: float = 0.007,
+) -> bpy.types.Object:
+    """Build a true 3D beveled calligraphy mesh from extracted normalized contour loops."""
+    with open(json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    loops = data[region_key]["loops"]
+
+    curve_data = bpy.data.curves.new(name=f"{name}_Curve", type="CURVE")
+    curve_data.dimensions = "2D"
+    curve_data.fill_mode = "BOTH"
+    curve_data.extrude = extrude
+    curve_data.bevel_depth = bevel_depth
+    curve_data.bevel_resolution = 2
+    curve_data.resolution_u = 2
+
+    ny_span = max(ny_top - ny_bot, 1e-4)
+    for lp in loops:
+        if len(lp) < 3:
+            continue
+        spline = curve_data.splines.new("POLY")
+        spline.points.add(len(lp) - 1)
+        for idx, (nx, ny) in enumerate(lp):
+            lx = (nx - 0.50) * wall_width
+            ly = ((ny - ny_bot) / ny_span) * wall_height
+            spline.points[idx].co = (lx, ly, 0.0, 1.0)
+        spline.use_cyclic_u = True
+
+    tmp_obj = bpy.data.objects.new(f"{name}_Tmp", curve_data)
+    tmp_obj.location = location
+    tmp_obj.rotation_euler = tuple(math.radians(a) for a in rotation_deg)
+    col.objects.link(tmp_obj)
+
+    deps = bpy.context.evaluated_depsgraph_get()
+    eval_obj = tmp_obj.evaluated_get(deps)
+    mesh = bpy.data.meshes.new_from_object(eval_obj)
+    mesh.name = name
+    mesh.materials.clear()
+    mesh.materials.append(mat)
+
+    col.objects.unlink(tmp_obj)
+    bpy.data.objects.remove(tmp_obj)
+    bpy.data.curves.remove(curve_data)
+
+    obj = bpy.data.objects.new(name, mesh)
+    obj.location = location
+    obj.rotation_euler = tuple(math.radians(a) for a in rotation_deg)
+    col.objects.link(obj)
     return obj
 
 
@@ -446,6 +511,7 @@ def build_open_corridor_wing(
         mats["Mat_Roof_Tar"],           # 7
         mats["Mat_Concrete_Light"],     # 8
         mats["Mat_AC_White"],           # 9
+        mats["Mat_Poster_Blue"],        # 10
     ]
     bm = bmesh.new()
     w = x_max - x_min
@@ -511,11 +577,7 @@ def build_open_corridor_wing(
             (w, 0.52, 0.72),
             0,
         )
-        # Solid ~0.52 m red-brick knee-wall + concrete sill cap along corridor edge (zhili.jpg)
-        if fl > 0:
-            _add_bm_box(bm, (cx, corr_y, z_floor + 0.36), (w - 0.4, 0.32, 0.52), 0)
-            _add_bm_box(bm, (cx, corr_y, z_floor + 0.64), (w - 0.36, 0.38, 0.06), 8)
-
+        # Open corridor bays with 4-bar horizontal stainless-steel railings (matches 慧馨楼/智馨楼 ground photos)
         for b in range(num_bays):
             bx0 = x_min + 0.30 + b * bay_w
             bx1 = bx0 + bay_w
@@ -523,23 +585,24 @@ def build_open_corridor_wing(
             # Main pier at bay boundary
             if b > 0:
                 _add_bm_box(bm, (bx0, corr_y, z_floor + floor_h * 0.5), (pier_w, 0.56, floor_h), 0)
-            # Slim intermediate sub-pier (matching aerial-gate.jpg / zhili.jpg rhythm)
-            _add_bm_box(bm, (bm_x, corr_y, z_floor + floor_h * 0.5), (0.30, 0.44, floor_h), 0)
 
-            # Vertical-picket dark anodized metal railing above red-brick knee-wall (floors >= 1, zhili.jpg)
+            # 4-bar horizontal stainless-steel tubular guardrail across full open bay (floors >= 1)
             if fl >= 1:
-                for sub_x0, sub_x1 in ((bx0 + pier_w * 0.5, bm_x - 0.15), (bm_x + 0.15, bx1 - pier_w * 0.5)):
-                    rail_len = sub_x1 - sub_x0
-                    rail_cx = 0.5 * (sub_x0 + sub_x1)
-                    if rail_len > 0.3:
-                        # Top handrail & bottom rail
-                        _add_bm_box(bm, (rail_cx, corr_y, z_floor + 1.18), (rail_len, 0.05, 0.05), 4)
-                        _add_bm_box(bm, (rail_cx, corr_y, z_floor + 0.72), (rail_len, 0.035, 0.035), 4)
-                        # Vertical metal pickets spaced ~0.28 m apart
-                        n_pick = max(3, int(rail_len / 0.28))
-                        for pk in range(1, n_pick):
-                            px_k = sub_x0 + rail_len * (pk / n_pick)
-                            _add_bm_box(bm, (px_k, corr_y, z_floor + 0.95), (0.024, 0.024, 0.46), 4)
+                rail_x0 = bx0 + pier_w * 0.5
+                rail_x1 = bx1 - pier_w * 0.5
+                rail_len = rail_x1 - rail_x0
+                rail_cx = 0.5 * (rail_x0 + rail_x1)
+                if rail_len > 0.3:
+                    for rz in (0.40, 0.65, 0.90, 1.15):
+                        _add_bm_box(bm, (rail_cx, corr_y, z_floor + rz), (rail_len, 0.045, 0.045), 3)
+                    # Slim intermediate stainless vertical posts
+                    for frac in (0.33, 0.67):
+                        px_k = rail_x0 + rail_len * frac
+                        _add_bm_box(bm, (px_k, corr_y, z_floor + 0.72), (0.04, 0.04, 0.92), 3)
+
+            # Framed classroom culture poster on white inner corridor wall between windows (慧馨楼/智馨楼 photos)
+            poster_y = inner_wall_y - (0.055 if corridor_side == "SOUTH" else -0.055)
+            _add_bm_box(bm, (bm_x, poster_y, z_floor + 1.82), (0.56, 0.03, 0.78), 10)
 
             # Inner corridor classroom windows & doors
             win_z = z_floor + 1.85
@@ -947,26 +1010,48 @@ def create_prop_prototypes(mats: dict) -> dict[str, bpy.types.Object]:
     pcol = _make_prototype_collection()
     props: dict[str, bpy.types.Object] = {}
 
-    # 1. Antique Bronze/Gold Multi-Globe Palace Lamppost (7-globe golden-capped floral cluster, gate.jpg)
+    # 1. Ornate Chinese Multi-Globe Palace Lamppost (金色雕花灯冠 + 6 弯臂白球 + 顶球, matches gate photo)
     bm = bmesh.new()
-    _add_bm_cyl(bm, (0, 0, 0.40), 0.26, 0.16, 0.80, segments=12, mat_idx=0)
-    _add_bm_cyl(bm, (0, 0, 2.85), 0.11, 0.075, 4.30, segments=12, mat_idx=0)
-    # Decorative gold collar rings
-    _add_bm_cyl(bm, (0, 0, 0.85), 0.19, 0.19, 0.10, segments=12, mat_idx=2)
-    _add_bm_cyl(bm, (0, 0, 4.35), 0.14, 0.14, 0.12, segments=12, mat_idx=2)
-    # Center top globe + golden finial cap
-    _add_bm_ico(bm, (0, 0, 5.20), 0.24, subdivisions=2, mat_idx=1)
-    _add_bm_cyl(bm, (0, 0, 5.44), 0.14, 0.02, 0.14, segments=10, mat_idx=2)
-    # 6 radial ornate arms with golden-capped globes
+    # Stepped antique bronze pedestal & tapered shaft
+    _add_bm_cyl(bm, (0, 0, 0.14), 0.30, 0.26, 0.28, segments=12, mat_idx=0)
+    _add_bm_cyl(bm, (0, 0, 0.56), 0.22, 0.15, 0.56, segments=12, mat_idx=0)
+    _add_bm_cyl(bm, (0, 0, 2.55), 0.115, 0.085, 3.45, segments=12, mat_idx=0)
+    # Decorative gold collar rings along shaft
+    _add_bm_cyl(bm, (0, 0, 0.86), 0.18, 0.18, 0.09, segments=12, mat_idx=2)
+    _add_bm_cyl(bm, (0, 0, 4.18), 0.15, 0.22, 0.16, segments=12, mat_idx=2)
+    # Iconic golden octagonal lantern crown basket (matches gate photo silhouette)
+    _add_bm_cyl(bm, (0, 0, 4.60), 0.26, 0.36, 0.68, segments=8, mat_idx=2)
+    _add_bm_cyl(bm, (0, 0, 4.98), 0.38, 0.24, 0.14, segments=8, mat_idx=2)
+    # Vertical decorative ribs around the lantern crown
+    for ri in range(8):
+        ang = 2.0 * math.pi * ri / 8.0
+        rx, ry = math.cos(ang) * 0.33, math.sin(ang) * 0.33
+        _add_bm_box(bm, (rx, ry, 4.62), (0.045, 0.045, 0.72), 0, rot_euler=(0.0, 0.0, ang))
+    # Top central pedestal + milky white top globe + finial
+    _add_bm_cyl(bm, (0, 0, 5.14), 0.12, 0.10, 0.22, segments=10, mat_idx=3)
+    _add_bm_ico(bm, (0, 0, 5.42), 0.24, subdivisions=2, mat_idx=1)
+    _add_bm_cyl(bm, (0, 0, 5.66), 0.10, 0.02, 0.12, segments=8, mat_idx=2)
+    # 6 graceful curved ivory-white scroll arms radiating outward with white milky globes
     for i in range(6):
         ang = 2.0 * math.pi * i / 6.0
-        ax, ay = math.cos(ang) * 0.62, math.sin(ang) * 0.62
-        _add_bm_box(bm, (ax * 0.5, ay * 0.5, 4.55), (0.64, 0.045, 0.055), 0, rot_euler=(0.0, -0.25, ang))
-        _add_bm_ico(bm, (ax, ay, 4.78), 0.17, subdivisions=2, mat_idx=1)
-        _add_bm_cyl(bm, (ax, ay, 4.96), 0.10, 0.015, 0.10, segments=8, mat_idx=2)
+        ca, sa = math.cos(ang), math.sin(ang)
+        # Two-segment curved scroll arm (outward + upward sweep)
+        p0 = (ca * 0.28, sa * 0.28, 4.45)
+        p1 = (ca * 0.62, sa * 0.62, 4.62)
+        p2 = (ca * 0.80, sa * 0.80, 4.96)
+        _add_branch_seg(bm, p0, p1, 0.036, 0.030, segments=6, mat_idx=3)
+        _add_branch_seg(bm, p1, p2, 0.030, 0.024, segments=6, mat_idx=3)
+        # Small golden cup & milky white sphere globe
+        _add_bm_cyl(bm, (p2[0], p2[1], p2[2] + 0.04), 0.08, 0.11, 0.08, segments=10, mat_idx=2)
+        _add_bm_ico(bm, (p2[0], p2[1], p2[2] + 0.22), 0.18, subdivisions=2, mat_idx=1)
+        # Inner upper tier 3 smaller globes for full rich floral cluster
+        if i % 2 == 0:
+            p3 = (ca * 0.46, sa * 0.46, 5.16)
+            _add_branch_seg(bm, (ca * 0.26, sa * 0.26, 4.92), p3, 0.026, 0.020, segments=6, mat_idx=3)
+            _add_bm_ico(bm, (p3[0], p3[1], p3[2] + 0.16), 0.145, subdivisions=2, mat_idx=1)
     props["bronze_lamp"] = finalize_bmesh(
         "Proto_Bronze_Lamp", bm,
-        [mats["Mat_Bronze_Lamp"], mats["Mat_Lamp_Globe"], mats["Mat_Gold_Sign"]],
+        [mats["Mat_Bronze_Lamp"], mats["Mat_Lamp_Globe"], mats["Mat_Gold_Sign"], mats["Mat_White_Sign"]],
         pcol, smooth=True,
     )
 
@@ -1041,6 +1126,22 @@ def create_prop_prototypes(mats: dict) -> dict[str, bpy.types.Object]:
     props["floodlight_pole"] = finalize_bmesh(
         "Proto_Floodlight_Pole", bm,
         [mats["Mat_Concrete_Dark"], mats["Mat_Galvanized_Metal"], mats["Mat_Lamp_Globe"]],
+        pcol,
+    )
+
+    # 10. Freestanding Yellow-Backed Covered Campus Bulletin Board (黄色宣传栏, 慧馨楼/智馨楼 photos)
+    bm = bmesh.new()
+    for px in (-1.65, 1.65):
+        _add_bm_box(bm, (px, 0.0, 1.25), (0.09, 0.09, 2.50), 0)
+    _add_bm_box(bm, (0.0, 0.0, 2.52), (3.85, 0.82, 0.10), 0, rot_euler=(0.08, 0.0, 0.0))  # sloped rain canopy
+    _add_bm_box(bm, (0.0, 0.0, 1.48), (3.20, 0.12, 1.38), 0)  # outer stainless/dark frame
+    _add_bm_box(bm, (0.0, -0.05, 1.48), (3.04, 0.04, 1.22), 1)  # yellow notice board backing
+    _add_bm_box(bm, (0.0, 0.05, 1.48), (3.04, 0.04, 1.22), 1)
+    for div_x in (-0.76, 0.0, 0.76):
+        _add_bm_box(bm, (div_x, 0.0, 1.48), (0.04, 0.14, 1.24), 0)
+    props["bulletin_yellow"] = finalize_bmesh(
+        "Proto_Bulletin_Yellow", bm,
+        [mats["Mat_Window_Frame_Dark"], mats["Mat_Bulletin_Yellow"]],
         pcol,
     )
 

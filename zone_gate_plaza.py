@@ -273,64 +273,215 @@ def _build_beihuan_road(mats: dict, col: bpy.types.Collection) -> None:
 
 
 def _build_main_gate(mats: dict, props: dict, col: bpy.types.Collection) -> None:
-    """Build Yonghe High School's iconic modern granite sign wall, retractable scissor gate,
-    Π-shaped stone sphere forecourt, and cantilevered diagonal-fin guardhouse (drone #00/#25-#27)."""
-    # 1. Left Sign Wall: stepped beige-granite wall + taller inner gate pier with smooth concave curved step-down
-    bm_wall = bmesh.new()
-    ac._add_bm_box(bm_wall, (-17.6, 0.0, 0.25), (11.5, 1.05, 0.50), 1)
-    ac._add_bm_box(bm_wall, (-17.6, 0.0, 1.75), (11.2, 0.86, 2.50), 0)
-    ac._add_bm_box(bm_wall, (-17.6, 0.0, 3.08), (11.4, 0.96, 0.16), 0)
-    ac._add_bm_box(bm_wall, (-10.7, 0.0, 0.25), (2.8, 1.25, 0.50), 1)
-    ac._add_bm_box(bm_wall, (-10.7, 0.0, 2.50), (2.6, 1.08, 4.10), 0)
-    ac._add_bm_box(bm_wall, (-10.7, 0.0, 4.65), (2.8, 1.22, 0.20), 0)
-    # Smooth concave quarter-arc step-down wing into the retractable gate (x: -9.4 .. -8.2, gate.jpg)
-    n_arc = 10
-    for k in range(n_arc):
-        u0 = k / n_arc
-        u1 = (k + 1) / n_arc
-        um = 0.5 * (u0 + u1)
-        sx = -9.4 + um * 1.25
-        # Concave curve dropping from z=2.35 down to z=0.45
-        h_k = 0.45 + 1.90 * ((1.0 - um) ** 2.2)
-        ac._add_bm_box(bm_wall, (sx, 0.0, h_k * 0.5), (1.25 / n_arc + 0.02, 0.94, h_k), 0)
-    ac.finalize_bmesh("Gate_SignWall", bm_wall, [mats["Mat_Granite_Beige"], mats["Mat_Granite_Dark"]], col)
+    """Build Yonghe High School's iconic black-granite trapezoidal sign monument with
+    diagonal black granite strut, tall right main pier, true-brushstroke gold calligraphy
+    ('固始永和高级中学 / 姜春云题'), red-brick flower planter with purple blossoms & 3 black
+    uplights, ornate palace lamp, retractable scissor gate, and guardhouse."""
+    import os
+    rng_gate = random.Random(2026)
 
-    # Raised 3D Gold Calligraphy: 固始永和高级中学 + 姜春云题 (spanning full wall width, gate.jpg)
-    ac.create_3d_text(
-        "Gate_Text_Title",
-        config.SIGNAGE_TEXT["gate_title"],
-        "calligraphy",
-        size=1.22,
-        extrude=0.06,
-        location=(-17.6, -0.45, 1.94),
-        rotation_deg=(90.0, 0.0, 0.0),
-        mat=mats["Mat_Gold_Sign"],
-        col=col,
-        spacing=1.08,
+    # 1. Iconic Black-Granite Trapezoidal Sign Wall + Tall Right Pier + Diagonal Granite Strut
+    bm_wall = bmesh.new()
+    wall_cx = -17.6
+    w_bot, w_top = 11.60, 11.12
+    y_fb, y_ft = -0.56, -0.38   # slight realistic backward batter on front face
+    y_bb, y_bt = 0.50, 0.40
+    z_bot, z_top = 0.0, 3.35
+
+    # Tapered trapezoidal main granite monolith (8 vertices -> 6 faces + subtle stone edge bevel)
+    v_fbl = bm_wall.verts.new((wall_cx - w_bot * 0.5, y_fb, z_bot))
+    v_fbr = bm_wall.verts.new((wall_cx + w_bot * 0.5, y_fb, z_bot))
+    v_bbr = bm_wall.verts.new((wall_cx + w_bot * 0.5, y_bb, z_bot))
+    v_bbl = bm_wall.verts.new((wall_cx - w_bot * 0.5, y_bb, z_bot))
+    v_ftl = bm_wall.verts.new((wall_cx - w_top * 0.5, y_ft, z_top))
+    v_ftr = bm_wall.verts.new((wall_cx + w_top * 0.5, y_ft, z_top))
+    v_btr = bm_wall.verts.new((wall_cx + w_top * 0.5, y_bt, z_top))
+    v_btl = bm_wall.verts.new((wall_cx - w_top * 0.5, y_bt, z_top))
+    mono_faces = [
+        bm_wall.faces.new((v_fbl, v_bbl, v_bbr, v_fbr)),  # bottom
+        bm_wall.faces.new((v_ftl, v_ftr, v_btr, v_btl)),  # top
+        bm_wall.faces.new((v_fbl, v_fbr, v_ftr, v_ftl)),  # south front
+        bm_wall.faces.new((v_bbr, v_bbl, v_btl, v_btr)),  # north back
+        bm_wall.faces.new((v_bbl, v_fbl, v_ftl, v_btl)),  # west
+        bm_wall.faces.new((v_fbr, v_bbr, v_btr, v_ftr)),  # east
+    ]
+    for f in mono_faces:
+        f.material_index = 0
+    mono_edges = list({e for f in mono_faces for e in f.edges})
+    bmesh.ops.bevel(bm_wall, geom=mono_edges, offset=0.035, segments=2, affect="EDGES", clamp_overlap=True)
+
+    # Tall vertical black-granite main gate pier tightly abutting right end of sign wall
+    ac._add_bm_box(bm_wall, (-11.05, 0.06, 0.16), (1.82, 1.56, 0.32), 1)
+    ac._add_bm_box(bm_wall, (-11.05, 0.06, 3.30), (1.68, 1.44, 6.20), 0)
+    ac._add_bm_box(bm_wall, (-11.05, 0.06, 6.46), (1.74, 1.50, 0.14), 1)
+
+    # Low stepped dark-granite transition curb into retractable gate (x: -10.2 .. -8.2)
+    n_arc = 8
+    for k in range(n_arc):
+        um = (k + 0.5) / n_arc
+        sx = -10.15 + um * 1.85
+        h_k = 0.42 + 1.55 * ((1.0 - um) ** 2.2)
+        ac._add_bm_box(bm_wall, (sx, 0.04, h_k * 0.5), (1.85 / n_arc + 0.02, 0.96, h_k), 0)
+
+    ac.finalize_bmesh(
+        "Gate_SignWall",
+        bm_wall,
+        [mats["Mat_Gate_BlackGranite"], mats["Mat_Granite_Dark"]],
+        col,
     )
-    ac.create_3d_text(
-        "Gate_Text_Signature",
-        config.SIGNAGE_TEXT["gate_signature"],
-        "calligraphy",
-        size=0.52,
-        extrude=0.06,
-        location=(-14.1, -0.46, 0.98),
-        rotation_deg=(90.0, 0.0, 0.0),
-        mat=mats["Mat_Gold_Sign"],
-        col=col,
+
+    # 3 black architectural uplight floodlights + red-brick planter curb + dense green turf & right purple flowers
+    bm_up = bmesh.new()
+    # Low red-brick planter border in front of the black-granite sign wall
+    ac._add_bm_box(bm_up, (wall_cx, -1.04, 0.09), (12.10, 0.14, 0.18), 1)  # front brick curb
+    ac._add_bm_box(bm_up, (wall_cx - 6.00, -0.78, 0.09), (0.14, 0.58, 0.18), 1)  # west curb
+    ac._add_bm_box(bm_up, (wall_cx + 6.00, -0.78, 0.09), (0.14, 0.58, 0.18), 1)  # east curb
+    ac._add_bm_box(bm_up, (wall_cx, -0.78, 0.07), (11.86, 0.52, 0.14), 2)  # soil/grass bed
+
+    # Fine natural tapered grass blades (dwarf mondo grass / Ophiopogon tufts, not chunky blocks)
+    for gi in range(360):
+        gx = wall_cx - 5.80 + rng_gate.uniform(0.0, 11.60)
+        gy = rng_gate.uniform(-0.96, -0.56)
+        gh = rng_gate.uniform(0.14, 0.26)
+        r_base = rng_gate.uniform(0.016, 0.028)
+        ac._add_bm_cyl(
+            bm_up,
+            (gx, gy, 0.13 + gh * 0.42),
+            r_base,
+            0.002,
+            gh,
+            segments=4,
+            mat_idx=2,
+            rot_euler=(rng_gate.uniform(-0.36, 0.36), rng_gate.uniform(-0.36, 0.36), rng_gate.uniform(0, 6.28)),
+        )
+
+    # Signature dense lilac/purple flower cluster beneath '姜春云题' (x in [-15.8, -13.1], matches photo!)
+    for fi in range(210):
+        fx = rng_gate.uniform(-15.75, -13.15)
+        fy = rng_gate.uniform(-0.95, -0.57)
+        fr = rng_gate.uniform(0.032, 0.062)
+        ac._add_bm_ico(
+            bm_up,
+            (fx, fy, 0.17 + rng_gate.uniform(0.01, 0.09)),
+            (fr * 1.25, fr, fr * 0.65),
+            subdivisions=1,
+            mat_idx=3,
+        )
+
+    # 3 detailed black die-cast uplight spotlights with U-brackets & warm glass lens aimed at calligraphy
+    for lx in (-21.85, -17.60, -12.95):
+        ac._add_bm_box(bm_up, (lx, -0.82, 0.16), (0.36, 0.26, 0.05), 0)  # base plate
+        # Twin U-bracket arms
+        ac._add_bm_box(bm_up, (lx - 0.23, -0.82, 0.30), (0.035, 0.065, 0.26), 0)
+        ac._add_bm_box(bm_up, (lx + 0.23, -0.82, 0.30), (0.035, 0.065, 0.26), 0)
+        # Tilted lamp housing + glowing warm lens face
+        tilt = math.radians(-28.0)
+        ac._add_bm_box(bm_up, (lx, -0.82, 0.35), (0.42, 0.28, 0.26), 0, rot_euler=(tilt, 0.0, 0.0))
+        ac._add_bm_box(bm_up, (lx, -0.69, 0.42), (0.35, 0.03, 0.19), 4, rot_euler=(tilt, 0.0, 0.0))
+
+    ac.finalize_bmesh(
+        "Gate_SignWall_Uplights",
+        bm_up,
+        [
+            mats["Mat_Black_Iron"],
+            mats["Mat_RedBrick_Tile"],
+            mats["Mat_Lawn_Grass"],
+            mats["Mat_Flower_Purple"],
+            mats["Mat_Lamp_Globe"],
+        ],
+        col,
     )
-    ac.create_3d_text(
-        "Gate_Text_Title_Inner",
-        config.SIGNAGE_TEXT["gate_title"],
-        "calligraphy",
-        size=1.22,
-        extrude=0.06,
-        location=(-17.6, 0.45, 1.94),
-        rotation_deg=(90.0, 0.0, 180.0),
-        mat=mats["Mat_Gold_Sign"],
-        col=col,
-        spacing=1.08,
-    )
+
+    # Ornate multi-globe palace streetlight behind right side of Gate Sign Wall (matches photo framing)
+    ac.place_instance(props["bronze_lamp"], "Gate_Palace_Lamp", (-14.1, 2.1, 0.04), col, scale=(1.26, 1.26, 1.26))
+
+    # Raised 3D Champagne-Gold Calligraphy: true traced brushstrokes from the real front-gate photo
+    slope_deg = math.degrees(math.atan2(y_ft - y_fb, z_top - z_bot))
+    callig_json = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gate_calligraphy_paths.json")
+    if os.path.exists(callig_json):
+        ac.create_calligraphy_mesh_from_json(
+            "Gate_Text_Title",
+            callig_json,
+            "title",
+            wall_width=w_bot * 0.96,
+            wall_height=z_top,
+            location=(wall_cx, y_fb - 0.012, z_bot),
+            rotation_deg=(90.0 - slope_deg, 0.0, 0.0),
+            mat=mats["Mat_Gold_Calligraphy"],
+            col=col,
+            ny_bot=0.085,
+            ny_top=0.585,
+            extrude=0.036,
+            bevel_depth=0.007,
+        )
+        ac.create_calligraphy_mesh_from_json(
+            "Gate_Text_Signature",
+            callig_json,
+            "signature",
+            wall_width=w_bot * 0.96,
+            wall_height=z_top,
+            location=(wall_cx, y_fb - 0.012, z_bot),
+            rotation_deg=(90.0 - slope_deg, 0.0, 0.0),
+            mat=mats["Mat_Gold_Calligraphy"],
+            col=col,
+            ny_bot=0.085,
+            ny_top=0.585,
+            extrude=0.028,
+            bevel_depth=0.005,
+        )
+        # Inner (north-facing) campus side title
+        back_slope_deg = math.degrees(math.atan2(y_bb - y_bt, z_top - z_bot))
+        ac.create_calligraphy_mesh_from_json(
+            "Gate_Text_Title_Inner",
+            callig_json,
+            "title",
+            wall_width=w_bot * 0.96,
+            wall_height=z_top,
+            location=(wall_cx, y_bb + 0.012, z_bot),
+            rotation_deg=(90.0 - back_slope_deg, 0.0, 180.0),
+            mat=mats["Mat_Gold_Calligraphy"],
+            col=col,
+            ny_bot=0.085,
+            ny_top=0.585,
+            extrude=0.032,
+            bevel_depth=0.006,
+        )
+    else:
+        ac.create_3d_text(
+            "Gate_Text_Title",
+            config.SIGNAGE_TEXT["gate_title"],
+            "calligraphy",
+            size=1.22,
+            extrude=0.06,
+            location=(wall_cx, y_fb - 0.02, 1.94),
+            rotation_deg=(90.0 - slope_deg, 0.0, 0.0),
+            mat=mats["Mat_Gold_Calligraphy"],
+            col=col,
+            spacing=1.08,
+        )
+        ac.create_3d_text(
+            "Gate_Text_Signature",
+            config.SIGNAGE_TEXT["gate_signature"],
+            "calligraphy",
+            size=0.52,
+            extrude=0.06,
+            location=(-14.1, y_fb - 0.02, 0.98),
+            rotation_deg=(90.0 - slope_deg, 0.0, 0.0),
+            mat=mats["Mat_Gold_Calligraphy"],
+            col=col,
+        )
+        ac.create_3d_text(
+            "Gate_Text_Title_Inner",
+            config.SIGNAGE_TEXT["gate_title"],
+            "calligraphy",
+            size=1.22,
+            extrude=0.06,
+            location=(wall_cx, y_bb + 0.02, 1.94),
+            rotation_deg=(90.0, 0.0, 180.0),
+            mat=mats["Mat_Gold_Calligraphy"],
+            col=col,
+            spacing=1.08,
+        )
 
     # 2. Silver Stainless-Steel Retractable Scissor Gate (x in [-8.2, +8.8], ~17 m)
     bm_sc = bmesh.new()
@@ -505,7 +656,7 @@ def _build_entry_axis_and_plaza(mats: dict, trees: dict, props: dict, col: bpy.t
         col=col,
     )
 
-    # 6. Three Tapered Silver Flagpoles + Waving Flags
+    # 6. Three Tapered Silver Flagpoles + Waving Flags (Center = standard Five-Star Red Flag with UV mapping)
     pole_specs = [
         ("Flagpole_Center", 0.0, 18.0, mats["Mat_Flag_Red"]),
         ("Flagpole_West", -2.35, 15.5, mats["Mat_Flag_Blue"]),
@@ -513,10 +664,11 @@ def _build_entry_axis_and_plaza(mats: dict, trees: dict, props: dict, col: bpy.t
     ]
     for pname, px, ph, fmat in pole_specs:
         bm_p = bmesh.new()
+        uv_layer = bm_p.loops.layers.uv.verify()
         ac._add_bm_cyl(bm_p, (px, fy, z_p + 0.64 + ph * 0.5), 0.095, 0.042, ph, segments=12, mat_idx=0)
         ac._add_bm_ico(bm_p, (px, fy, z_p + 0.64 + ph + 0.12), 0.13, subdivisions=2, mat_idx=1)
         fw, fh = (2.88, 1.92) if ph > 16.0 else (2.40, 1.60)
-        nx, nz = 12, 6
+        nx, nz = (24, 12) if ph > 16.0 else (12, 6)
         z_top = z_p + 0.64 + ph - 0.25
         grid = []
         for ix in range(nx + 1):
@@ -524,14 +676,19 @@ def _build_entry_axis_and_plaza(mats: dict, trees: dict, props: dict, col: bpy.t
             u = ix / nx
             for iz in range(nz + 1):
                 v = iz / nz
-                wave_y = math.sin(u * 2.4 * math.pi) * 0.22 * u
-                droop_z = -0.18 * (u ** 1.4)
+                wave_y = math.sin(u * 2.4 * math.pi) * 0.20 * u
+                droop_z = -0.16 * (u ** 1.4)
                 row.append(bm_p.verts.new((px + 0.08 + u * fw, fy + wave_y, z_top - v * fh + droop_z)))
             grid.append(row)
         for ix in range(nx):
+            u0, u1 = ix / nx, (ix + 1) / nx
             for iz in range(nz):
+                v0, v1 = 1.0 - iz / nz, 1.0 - (iz + 1) / nz
                 f = bm_p.faces.new((grid[ix][iz], grid[ix + 1][iz], grid[ix + 1][iz + 1], grid[ix][iz + 1]))
                 f.material_index = 2
+                uvs = ((u0, v0), (u1, v0), (u1, v1), (u0, v1))
+                for loop, uv in zip(f.loops, uvs):
+                    loop[uv_layer].uv = uv
         ac.finalize_bmesh(pname, bm_p, [mats["Mat_Stainless_Steel"], mats["Mat_Gold_Sign"], fmat], col, smooth=True)
 
     # 7. Cream-White Multi-Globe Floral Lampposts (11 along entry axis, gate pier & guardhouse roof)
@@ -561,6 +718,7 @@ def _build_entry_axis_and_plaza(mats: dict, trees: dict, props: dict, col: bpy.t
 def _populate_front_gardens(
     west_pts: list[tuple[float, float]],
     east_pts: list[tuple[float, float]],
+    mats: dict,
     trees: dict,
     props: dict,
     col: bpy.types.Collection,
@@ -630,6 +788,35 @@ def _populate_front_gardens(
         sc = rng.uniform(1.12, 1.48)
         ac.place_instance(trees["camphor"], f"Tree_Camphor_Z1_{i:02d}", (cx, cy, 0.02), col, scale=(sc, sc, sc), rot_z=rng.uniform(0, 6.28))
 
+    # 5. Landscaped Garden Hillocks with winding stone stairs, low boxwood hedge & windmill palms (Photo 8, snow-free)
+    bm_h = bmesh.new()
+    for hx, hy, sx_dir in ((-54.0, 44.5, 1.0), (54.0, 45.5, -1.0)):
+        # Gentle organic green earth mound
+        ac._add_bm_ico(bm_h, (hx, hy, 0.35), (6.5, 4.2, 1.75), subdivisions=2, mat_idx=0)
+        # Low trimmed evergreen boxwood hedge bordering the front walkway
+        ac._add_bm_box(bm_h, (hx, hy - 4.4, 0.34), (11.5, 0.68, 0.68), 1)
+        # Winding stone garden stairs ascending the green hillock
+        for st in range(10):
+            u = st / 9.0
+            step_x = hx + sx_dir * (-2.4 + u * 2.2)
+            step_y = hy - 3.9 + u * 4.4
+            step_z = 0.08 + u * 1.45
+            ac._add_bm_box(bm_h, (step_x, step_y, step_z), (1.35, 0.52, 0.16), 2)
+    ac.finalize_bmesh(
+        "Garden_Hillocks",
+        bm_h,
+        [mats["Mat_Lawn_Grass"], mats["Mat_Foliage_Camphor"], mats["Mat_Concrete_Light"]],
+        col,
+    )
+    # Windmill palm clusters beside the garden hillocks (Photo 8)
+    palm_locs = [
+        (-50.5, 43.2), (-49.0, 44.6), (-52.2, 46.0),
+        (50.5, 44.0), (49.2, 45.6), (52.4, 46.8),
+    ]
+    for i, (px, py) in enumerate(palm_locs, 1):
+        sc = rng.uniform(0.88, 1.15)
+        ac.place_instance(trees["palm"], f"Tree_Palm_Garden_{i:02d}", (px, py, 0.15), col, scale=(sc, sc, sc), rot_z=rng.uniform(0, 6.28))
+
 
 def build_zone_gate_plaza(mats: dict, trees: dict, props: dict) -> bpy.types.Collection:
     """Build Zone 1: Ground, Beihuan Road, Main Gate, Twin Heart Ponds, and U-Flag Plaza."""
@@ -651,5 +838,5 @@ def build_zone_gate_plaza(mats: dict, trees: dict, props: dict) -> bpy.types.Col
     _build_beihuan_road(mats, col)
     _build_main_gate(mats, props, col)
     _build_entry_axis_and_plaza(mats, trees, props, col)
-    _populate_front_gardens(west_pts, east_pts, trees, props, col)
+    _populate_front_gardens(west_pts, east_pts, mats, trees, props, col)
     return col

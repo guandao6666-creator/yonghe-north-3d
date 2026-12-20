@@ -628,7 +628,7 @@ def build_zone_north_living(mats: dict, trees: dict, props: dict) -> tuple[bpy.t
     _build_terraced_shop_hall(mats, col_dorm)
 
     # 6. Central Dormitory Column: 3 Red-Brick Student Dorms (5F, 4F, 4F) + 1 Cream 4F Building C4
-    for spec in nc["dorms_cn"]:
+    for idx_d, spec in enumerate(nc["dorms_cn"]):
         dx1, dy1, dx2, dy2 = config.bbox_px_to_m(*spec["px"])
         dx2 = min(dx2, -12.0)
         _, tank_idx = _build_flat_dorm_bar(
@@ -637,6 +637,43 @@ def build_zone_north_living(mats: dict, trees: dict, props: dict) -> tuple[bpy.t
             style=spec["style"], roof_type=spec["roof"], blue_shed=spec["blue_shed"],
             mats=mats, props=props, col=col_dorm, tank_idx=tank_idx,
         )
+        # Covered translucent polycarbonate rain-shelter walkway & 2-tier grey steel storage/basin racks
+        # along the south apron of Dorm_CN_1 (Photo 2)
+        if idx_d == 0:
+            bm_pw = bmesh.new()
+            pw_len = (dx2 - dx1) - 10.0
+            pw_cx = 0.5 * (dx1 + dx2)
+            pw_y0 = dy1 - 3.6
+            pw_y1 = dy1 - 0.15
+            pw_cy = 0.5 * (pw_y0 + pw_y1)
+            pw_d = pw_y1 - pw_y0
+            # Translucent polycarbonate roof canopy + front fascia valence (mat 0)
+            ac._add_bm_box(bm_pw, (pw_cx, pw_cy, 3.05), (pw_len, pw_d + 0.3, 0.07), 0, rot_euler=(math.radians(5), 0, 0))
+            ac._add_bm_box(bm_pw, (pw_cx, pw_y0 - 0.12, 2.92), (pw_len, 0.06, 0.42), 0)
+            # Dark-grey steel support columns & transverse roof purlins (mat 1)
+            n_posts = 9
+            for pi in range(n_posts):
+                px = (pw_cx - pw_len * 0.5) + pw_len * (pi / (n_posts - 1))
+                ac._add_bm_box(bm_pw, (px, pw_y0 + 0.15, 1.48), (0.10, 0.10, 2.96), 1)
+                ac._add_bm_box(bm_pw, (px, pw_cy, 2.96), (0.08, pw_d, 0.09), 1)
+            for ry in (pw_y0 + 0.35, pw_cy, pw_y1 - 0.35):
+                ac._add_bm_box(bm_pw, (pw_cx, ry, 2.92), (pw_len, 0.07, 0.07), 1)
+            # Long 2-tier grey steel storage/basin racks lining outer walkway edge (Photo 2, mat 2)
+            rack_len = pw_len - 2.0
+            for rz in (0.48, 1.08):
+                ac._add_bm_box(bm_pw, (pw_cx, pw_y0 + 0.48, rz), (rack_len, 0.62, 0.04), 2)
+            for ri in range(13):
+                rx = (pw_cx - rack_len * 0.5) + rack_len * (ri / 12.0)
+                ac._add_bm_box(bm_pw, (rx, pw_y0 + 0.20, 0.66), (0.04, 0.04, 1.32), 2)
+                ac._add_bm_box(bm_pw, (rx, pw_y0 + 0.76, 0.66), (0.04, 0.04, 1.32), 2)
+            # Round cast-iron manhole cover on walkway entrance apron (Photo 2)
+            ac._add_bm_cyl(bm_pw, (dx2 - 3.2, pw_cy, config.ELEV["plaza"] + 0.015), 0.42, 0.42, 0.03, segments=16, mat_idx=1)
+            ac.finalize_bmesh(
+                "Dorm1_Polycarbonate_Walkway",
+                bm_pw,
+                [mats["Mat_Polycarbonate"], mats["Mat_Window_Frame_Dark"], mats["Mat_Galvanized_Metal"]],
+                col_dorm,
+            )
 
     # 7. Campus Internal Roads (non-overlapping, strictly clear of 300m track; Central Avenue runs into Dexin North Portal!)
     bm_rd = bmesh.new()

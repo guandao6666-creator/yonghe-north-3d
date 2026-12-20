@@ -33,7 +33,7 @@ def run_tests():
     required = [
         "Track_Surface", "Track_Lanes", "Track_Infield_Turf",
         "Track_Rostrum", "Track_Fence", "SW_Plaza",
-        "SW_Frontage_Building", "SW_Building_Sign_AI",
+        
         "SW_Kindergarten_Yard", "SW_Parking_Yard",
     ]
     for r in required:
@@ -63,7 +63,6 @@ def run_tests():
     sp = _bbox(bpy.data.objects["SW_Plaza"])
     assert 12.5 <= sh[5] <= 16.5, f"SW 3F building height off: {sh[5]:.2f}"
     assert sh[4] <= sp[1] + 2.0, f"SW building overlaps SW plaza: hall_y2={sh[4]}, plaza_y1={sp[1]}"
-
     print(f"PASS test_zone3_sports ({len(col.objects)} objects in Z3)")
 
 
